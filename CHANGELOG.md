@@ -1,0 +1,37 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com),
+and this project adheres to [Semantic Versioning](https://semver.org).
+
+## [Unreleased]
+
+### Added
+
+- `SMARD` client for the chart data behind https://www.smard.de.
+- `SMARD.get_data`: one or more filters (ids or English/German names) for a
+  region and resolution over any date range; reads each series' chunk index
+  once per client and fetches only the chunks that cover the range; returns
+  `date` (UTC), `date_local` (Europe/Berlin), `filter`, `filter_name`,
+  `region`, `resolution`, `value` and `unit` (MWh or EUR/MWh); drops SMARD's
+  trailing nulls unless `keep_missing=True`; the tidy shape shared with the
+  sibling wrappers; polars output.
+- `SMARD.latest`, `SMARD.index`, `SMARD.table_data` (quarter-hour table
+  files), `SMARD.clear`.
+- The filter table `FILTERS` (38 series, English and German names, category,
+  unit), checked against the community OpenAPI description and the live
+  service: `125` (not `126`) is the photovoltaics forecast, `258` is Sweden 4
+  (not Poland), `411` is the grid-load forecast. `filters`, `find_filters`
+  and `filter_id` look them up.
+- `to_csv`, `to_excel`, `to_parquet`, `to_json`, `new_observations` and
+  `update_csv` (incremental, with a seven-day look-back for revisions).
+- Request limit `SMARD_LIMIT`: one request a second. SMARD publishes no limit,
+  API terms or robots.txt (checked 2026-12-05), so this is a conservative
+  choice.
+- A once-per-client warning that SMARD's wholesale price data have an open
+  licensing status.
+- The `smard` command-line interface: `data`, `latest`, `filters`, `index`,
+  `table`, `update-csv`.
+
+[Unreleased]: https://github.com/hmorao95/smard-api/commits/main

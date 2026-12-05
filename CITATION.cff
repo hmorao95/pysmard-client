@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using these metadata."
+title: "smard-api"
+abstract: >-
+  A small Python wrapper for SMARD, the electricity market data platform of the Bundesnetzagentur, that fetches generation by source, consumption, forecasts and day-ahead prices for Germany, Austria and Luxembourg chunk by chunk for any date range, looks series up by English or German name, returns tidy pandas or polars DataFrames with UTC and Europe/Berlin dates, keeps CSV extracts current incrementally and has a command-line interface.
+type: software
+authors:
+  - family-names: "Morão"
+    given-names: "Hugo"
+    email: "132693995+hmorao95@users.noreply.github.com"
+version: "0.1.0"
+license: MIT
+repository-code: "https://github.com/hmorao95/smard-api"
+url: "https://github.com/hmorao95/smard-api"
+keywords:
+  - smard
+  - bundesnetzagentur
+  - electricity
+  - energy
+  - time series
+  - python
+references:
+  - type: data
+    title: "SMARD Strommarktdaten"
+    authors:
+      - name: "Bundesnetzagentur"
+    url: "https://www.smard.de"
+    license: CC-BY-4.0
+    notes: "Underlying data accessed through this wrapper. Credit: Bundesnetzagentur | SMARD.de. The licensing of wholesale price data is under legal review at SMARD (https://www.smard.de/home/datennutzung)."
