@@ -3,7 +3,7 @@ name = "smard-api"
 version = "0.1.0"
 description = "Python wrapper for SMARD, the electricity market data of the Bundesnetzagentur: generation by source, consumption, forecasts and day-ahead prices for Germany, Austria and Luxembourg, fetched chunk by chunk for any date range, with filter lookup by English or German name, UTC and Europe/Berlin dates, incremental CSV updates and a CLI, as pandas or polars DataFrames."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 license = { text = "MIT" }
 authors = [{ name = "Hugo Morão", email = "132693995+hmorao95@users.noreply.github.com" }]
 keywords = ["smard", "bundesnetzagentur", "electricity", "power generation", "electricity prices", "germany", "energy", "time series", "api"]
@@ -95,7 +95,7 @@ ignore-overloaded-functions = true
 # ruff
 # --------------------------------------------------------------------------- #
 [tool.ruff]
-target-version = "py310"
+target-version = "py312"
 src = ["src", "tests"]
 line-length = 88
 indent-width = 4

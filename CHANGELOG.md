@@ -34,4 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 - The `smard` command-line interface: `data`, `latest`, `filters`, `index`,
   `table`, `update-csv`.
 
+### Changed
+
+- Python 3.12 is the minimum supported version (3.10 reached end of life in
+  October 2026).
+- Lock refreshed; soupsieve 4.x (security fixes).
+
 [Unreleased]: https://github.com/hmorao95/smard-api/commits/main
