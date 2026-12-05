@@ -75,10 +75,8 @@ Fix shared bugs there, release a tag, then bump the pin here.
 uv sync
 ```
 
-`.python-version` pins Python 3.12 locally (3.10/3.11 read `.pth` files in the
-ANSI code page, breaking the editable install under a non-ASCII path). CI runs
-on 3.10 via `UV_PYTHON`. To test 3.10 locally:
-`UV_PROJECT_ENVIRONMENT=$LOCALAPPDATA/Temp/smard-api310 PYTHONPATH=src uv run -p 3.10 pytest`.
+`.python-version` pins Python 3.12, the minimum supported version. CI runs on
+3.12 via `UV_PYTHON`.
 
 ## Quality gate (must pass before every commit)
 
