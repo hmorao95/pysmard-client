@@ -1,12 +1,11 @@
 # smard-api
 
-[![CI](https://github.com/hmorao95/smard-api/actions/workflows/ci.yml/badge.svg)](https://github.com/hmorao95/smard-api/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Checked with mypy](https://img.shields.io/badge/mypy-checked-2a6db2.svg)](https://mypy-lang.org/)
-[![Keep a Changelog](https://img.shields.io/badge/changelog-Keep%20a%20Changelog-orange.svg)](CHANGELOG.md)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+![Keep a Changelog](https://img.shields.io/badge/changelog-Keep%20a%20Changelog-orange.svg)
+![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
 
 A small, typed Python wrapper for [SMARD](https://www.smard.de), the
 electricity market data platform of the Bundesnetzagentur: electricity
@@ -36,14 +35,17 @@ numeric "filter" ids. This wrapper handles that for you:
 
 ## Quickstart
 
-You need [git](https://git-scm.com/downloads) and
-[uv](https://docs.astral.sh/uv/). No key is needed.
+No key is needed. Install from PyPI (Python 3.12 or newer):
 
 ```bash
-git clone https://github.com/hmorao95/smard-api.git
-cd smard-api
-uv sync
+uv add smard-api               # in a uv project
+pip install smard-api          # or with pip
+uv add "smard-api[polars]"     # with polars output
+```
 
+Then, in a uv project (after `pip install`, drop the `uv run`):
+
+```bash
 # Photovoltaic and onshore wind generation in Germany, one week, hourly
 uv run smard data "Photovoltaics,Wind onshore" --start 2026-11-23 --end 2026-11-29 --out solar_wind.csv
 
@@ -51,17 +53,8 @@ uv run smard data "Photovoltaics,Wind onshore" --start 2026-11-23 --end 2026-11-
 uv run smard filters --query wind
 ```
 
-A bare output filename is written into the repo's `outputs/` folder (its
-contents are gitignored). Pass a path with a directory to write elsewhere.
-
-The package is not on PyPI. It depends on
-[wrapkit](https://github.com/hmorao95/wrapkit), which is installed from GitHub
-by tag, so install it from a clone (as above) or from GitHub:
-
-```bash
-uv add "smard-api @ git+https://github.com/hmorao95/smard-api@v0.1.0"
-uv add "smard-api[polars] @ git+https://github.com/hmorao95/smard-api@v0.1.0"  # polars output
-```
+A bare output filename is written into an `outputs/` folder in the current
+directory. Pass a path with a directory to write elsewhere.
 
 ## Usage from Python
 
@@ -282,7 +275,7 @@ checks on 3.12.
 
 ## Citation
 
-If you use this wrapper, please cite it (see [CITATION.cff](CITATION.cff)):
+If you use this wrapper, please cite it (see `CITATION.cff`):
 
 > Morão, H. (2026). *smard-api* (v0.1.0) [Software].
 > https://github.com/hmorao95/smard-api

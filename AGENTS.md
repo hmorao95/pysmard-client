@@ -127,4 +127,8 @@ scoped ignore with a comment explaining why.
 - Releasing (SemVer): move `[Unreleased]` items under a dated section, bump
   the version in `pyproject.toml`, `CITATION.cff`, the README citation and
   `uv.lock`, then `git tag -a vX.Y.Z` and `gh release create vX.Y.Z`.
-- The package is not on PyPI; the Publish workflow is manual.
+- The package is published to PyPI as `smard-api`: publishing a GitHub release
+  runs `.github/workflows/publish.yml` (uv build + `uv publish` via PyPI
+  Trusted Publishing, no token; environment `pypi`), which first checks that
+  the tag, `pyproject.toml` and `CITATION.cff` versions agree. It can also be
+  run by hand (`workflow_dispatch`).

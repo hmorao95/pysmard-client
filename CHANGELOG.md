@@ -36,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ### Changed
 
+- Published to PyPI as `smard-api`; wrapkit now comes from PyPI
+  (`wrapkit>=0.4,<0.5`).
 - Python 3.12 is the minimum supported version (3.10 reached end of life in
   October 2026).
 - Lock refreshed; soupsieve 4.x (security fixes).

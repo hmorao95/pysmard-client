@@ -4,16 +4,24 @@ version = "0.1.0"
 description = "Python wrapper for SMARD, the electricity market data of the Bundesnetzagentur: generation by source, consumption, forecasts and day-ahead prices for Germany, Austria and Luxembourg, fetched chunk by chunk for any date range, with filter lookup by English or German name, UTC and Europe/Berlin dates, incremental CSV updates and a CLI, as pandas or polars DataFrames."
 readme = "README.md"
 requires-python = ">=3.12"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Hugo Morão", email = "132693995+hmorao95@users.noreply.github.com" }]
 keywords = ["smard", "bundesnetzagentur", "electricity", "power generation", "electricity prices", "germany", "energy", "time series", "api"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
 dependencies = [
     "pandas>=2.2",
     "requests>=2.28",
     "openpyxl>=3.1",
     "pyarrow>=15.0",
-    # Shared plumbing (logging, throttle, retries, CLI helpers), by tag.
-    "wrapkit @ git+https://github.com/hmorao95/wrapkit@v0.3.1",
+    # Shared plumbing (logging, throttle, retries, CLI helpers).
+    "wrapkit>=0.4,<0.5",
 ]
 
 [project.optional-dependencies]
@@ -23,6 +31,8 @@ polars = ["polars>=1.0"]
 [project.urls]
 Homepage = "https://github.com/hmorao95/smard-api"
 Repository = "https://github.com/hmorao95/smard-api"
+Changelog = "https://github.com/hmorao95/smard-api/blob/main/CHANGELOG.md"
+Issues = "https://github.com/hmorao95/smard-api/issues"
 "Data source" = "https://www.smard.de"
 
 [project.scripts]
@@ -61,12 +71,11 @@ default-groups = ["dev", "typing"]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
-[tool.hatch.metadata]
-# wrapkit is installed from GitHub by tag (it is not on PyPI).
-allow-direct-references = true
-
 [tool.hatch.build.targets.wheel]
 packages = ["src/pysmard"]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["src", "README.md", "LICENSE", "CHANGELOG.md", "CITATION.cff", "pyproject.toml"]
 
 # --------------------------------------------------------------------------- #
 # deptry
