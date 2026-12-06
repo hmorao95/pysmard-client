@@ -145,7 +145,9 @@ REGIONS: dict[str, str] = {
 # Where SMARD states its terms, including the open status of price data.
 _TERMS_URL = "https://www.smard.de/home/datennutzung"
 
-_USER_AGENT = user_agent("smard-api", "0.1", "https://github.com/hmorao95/smard-api")
+_USER_AGENT = user_agent(
+    "pysmard-client", "0.1", "https://github.com/hmorao95/pysmard-client"
+)
 
 _HTTP_NOT_FOUND = 404
 
@@ -639,7 +641,7 @@ def _finish(
         pd.DataFrame | pl.DataFrame: The result.
     """
     out = _to_tidy(frame) if tidy else frame
-    return _to_polars(out, "smard-api") if as_polars else out
+    return _to_polars(out, "pysmard-client") if as_polars else out
 
 
 def _last_date(path: Path) -> pd.Timestamp | None:

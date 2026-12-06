@@ -1,4 +1,4 @@
-# smard-api
+# pysmard-client
 
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
@@ -38,9 +38,9 @@ numeric "filter" ids. This wrapper handles that for you:
 No key is needed. Install from PyPI (Python 3.12 or newer):
 
 ```bash
-uv add smard-api               # in a uv project
-pip install smard-api          # or with pip
-uv add "smard-api[polars]"     # with polars output
+uv add pysmard-client               # in a uv project
+pip install pysmard-client          # or with pip
+uv add "pysmard-client[polars]"     # with polars output
 ```
 
 Then, in a uv project (after `pip install`, drop the `uv run`):
@@ -277,8 +277,8 @@ checks on 3.12.
 
 If you use this wrapper, please cite it (see `CITATION.cff`):
 
-> Morão, H. (2026). *smard-api* (v0.1.0) [Software].
-> https://github.com/hmorao95/smard-api
+> Morão, H. (2026). *pysmard-client* (v0.1.0) [Software].
+> https://github.com/hmorao95/pysmard-client
 
 Please also cite the data: "Bundesnetzagentur | SMARD.de", with the series
 and the date you retrieved them; see "Data and terms".

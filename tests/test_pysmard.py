@@ -151,7 +151,7 @@ def test_repr_session_and_no_disk_state() -> None:
     """The repr is short, a new session names the package, there is no cache."""
     client = SMARD()
     assert repr(client) == "SMARD(timeout=60.0)"
-    assert "smard-api" in str(client.session.headers["User-Agent"])
+    assert "pysmard-client" in str(client.session.headers["User-Agent"])
     assert not hasattr(client, "cache_dir")
 
 

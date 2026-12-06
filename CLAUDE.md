@@ -18,3 +18,5 @@ Key reminders for this repo:
   shared throttle).
 - Releases bump the version in `pyproject.toml`, `CITATION.cff`, the README
   citation and `uv.lock` together. Publishing to PyPI is manual and not set up.
+- Citation and data terms: keep `CITATION.cff`, the README citation and the README
+  "Data and terms" section up to date; commit or ship nothing that SMARD's terms forbid redistributing (the test fixtures are real SMARD answers, CC BY 4.0).

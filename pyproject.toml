@@ -1,5 +1,5 @@
 [project]
-name = "smard-api"
+name = "pysmard-client"
 version = "0.1.0"
 description = "Python wrapper for SMARD, the electricity market data of the Bundesnetzagentur: generation by source, consumption, forecasts and day-ahead prices for Germany, Austria and Luxembourg, fetched chunk by chunk for any date range, with filter lookup by English or German name, UTC and Europe/Berlin dates, incremental CSV updates and a CLI, as pandas or polars DataFrames."
 readme = "README.md"
@@ -29,10 +29,10 @@ dependencies = [
 polars = ["polars>=1.0"]
 
 [project.urls]
-Homepage = "https://github.com/hmorao95/smard-api"
-Repository = "https://github.com/hmorao95/smard-api"
-Changelog = "https://github.com/hmorao95/smard-api/blob/main/CHANGELOG.md"
-Issues = "https://github.com/hmorao95/smard-api/issues"
+Homepage = "https://github.com/hmorao95/pysmard-client"
+Repository = "https://github.com/hmorao95/pysmard-client"
+Changelog = "https://github.com/hmorao95/pysmard-client/blob/main/CHANGELOG.md"
+Issues = "https://github.com/hmorao95/pysmard-client/issues"
 "Data source" = "https://www.smard.de"
 
 [project.scripts]

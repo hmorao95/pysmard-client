@@ -1,4 +1,4 @@
-# smard-api
+# pysmard-client
 
 A small, typed Python wrapper for SMARD, the electricity market data of the
 Bundesnetzagentur, with pandas or polars output.
