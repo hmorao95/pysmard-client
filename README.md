@@ -1,5 +1,6 @@
 # pysmard-client
 
+[![Tests](https://github.com/hmorao95/pysmard-client/actions/workflows/ci.yml/badge.svg)](https://github.com/hmorao95/pysmard-client/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/pysmard-client.svg)](https://pypi.org/project/pysmard-client/)
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
