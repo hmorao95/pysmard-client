@@ -5,7 +5,7 @@ may find it useful too.
 
 ## What this is
 
-`smard-api` (import package `pysmard`) is a small, typed Python wrapper around
+`pysmard-client` (import package `pysmard`) is a small, typed Python wrapper around
 the chart data of SMARD (https://www.smard.de), the electricity market data
 platform of the Bundesnetzagentur. It fetches any date range of a series by
 reading the series' chunk index and only the chunks that cover the range;
@@ -120,6 +120,14 @@ scoped ignore with a comment explaining why.
 - `tests/conftest.py` records sleeps and resets the shared throttle.
 - CLI tests drive fire directly: `fire.Fire(core._Cli, command=[...])`.
 
+## Citation and data terms
+
+Keep `CITATION.cff` and the README citation in step with each release (the
+author e-mail is the GitHub no-reply address), and keep the README "Data and
+terms" section true: the MIT License covers the code only, SMARD's CC BY 4.0
+terms and credit line are stated, and nothing that SMARD's terms forbid
+redistributing is committed or shipped in the package.
+
 ## Git and releases
 
 - Work on a branch, open a PR, squash-merge once CI is green.
@@ -127,4 +135,8 @@ scoped ignore with a comment explaining why.
 - Releasing (SemVer): move `[Unreleased]` items under a dated section, bump
   the version in `pyproject.toml`, `CITATION.cff`, the README citation and
   `uv.lock`, then `git tag -a vX.Y.Z` and `gh release create vX.Y.Z`.
-- The package is not on PyPI; the Publish workflow is manual.
+- The package is published to PyPI as `pysmard-client`: publishing a GitHub release
+  runs `.github/workflows/publish.yml` (uv build + `uv publish` via PyPI
+  Trusted Publishing, no token; environment `pypi`), which first checks that
+  the tag, `pyproject.toml` and `CITATION.cff` versions agree. It can also be
+  run by hand (`workflow_dispatch`).

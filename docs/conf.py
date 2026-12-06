@@ -1,15 +1,15 @@
-"""Sphinx configuration for the smard-api documentation site."""
+"""Sphinx configuration for the pysmard-client documentation site."""
 
 from __future__ import annotations
 
 from importlib import metadata
 
-project = "smard-api"
+project = "pysmard-client"
 author = "Hugo Morão"
 copyright = "2026, Hugo Morão"  # noqa: A001 - Sphinx requires this global name
 
 try:
-    release = metadata.version("smard-api")
+    release = metadata.version("pysmard-client")
 except metadata.PackageNotFoundError:  # pragma: no cover - not installed
     release = "0.0.0"
 version = release
@@ -38,8 +38,8 @@ intersphinx_mapping = {
 }
 
 html_theme = "pydata_sphinx_theme"
-html_title = "smard-api"
+html_title = "pysmard-client"
 html_theme_options = {
-    "github_url": "https://github.com/hmorao95/smard-api",
+    "github_url": "https://github.com/hmorao95/pysmard-client",
     "navigation_with_keys": True,
 }
