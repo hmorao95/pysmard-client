@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed
+
+- Code moved to the standard wrapper layout: `core.py` is split into
+  `client.py` (`SMARD`, the only module that makes HTTP requests), `cli.py`
+  (the Fire CLI), `exceptions.py` (`SMARDError`), `models.py` (`Filter`,
+  moved from `filters.py`), `selection.py`, `periods.py`, `frames.py` and
+  `incremental.py`; the filter lookups (`find_filters`, `filter_id`,
+  `filters`) joined the table in `filters.py`. The console script now
+  targets `pysmard.cli:cli`, and the package defines `__version__`. Public
+  imports from `pysmard` are unchanged (`pysmard.main` is the same function
+  as `pysmard.cli.cli`).
+
 ### Added
 
 - `SMARD` client for the chart data behind https://www.smard.de.

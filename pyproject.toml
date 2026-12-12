@@ -36,7 +36,9 @@ Issues = "https://github.com/hmorao95/pysmard-client/issues"
 "Data source" = "https://www.smard.de"
 
 [project.scripts]
-smard = "pysmard.core:main"
+# cli(), not main() directly: the console-script wrapper passes the entry
+# point's return value to sys.exit; cli() returns None.
+smard = "pysmard.cli:cli"
 
 [dependency-groups]
 dev = [

@@ -1,14 +1,10 @@
 """
-Module entry point enabling ``python -m pysmard``.
+Run the command-line interface as ``python -m pysmard``.
 
-Running the package as a module delegates to :func:`pysmard.core.main`, which
-launches the Fire-generated command-line interface, the same as the ``smard``
-console script.
+The ``smard`` console script runs the same :func:`pysmard.cli.cli`.
 """
 
-from __future__ import annotations
-
-from pysmard.core import main
+from pysmard.cli import cli
 
 if __name__ == "__main__":
-    main()
+    cli()
