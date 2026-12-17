@@ -9,6 +9,8 @@ import pandas as pd
 import pytest
 import requests
 from wrapkit.http import RateLimitError
+from wrapkit.testing import FakeResponse as WrapkitResponse
+from wrapkit.testing import FakeSession as WrapkitSession
 
 from fakes import (
     HOUR_MS,
@@ -32,6 +34,50 @@ def test_repr_session_and_no_disk_state() -> None:
     assert repr(client) == "SMARD(timeout=60.0)"
     assert "pysmard-client" in str(client.session.headers["User-Agent"])
     assert not hasattr(client, "cache_dir")
+    assert repr(SMARD(timeout=5)) == "SMARD(timeout=5)"
+
+
+def test_callers_session_keeps_its_user_agent() -> None:
+    """A caller's session with its own User-Agent keeps it (force_user_agent off)."""
+    session = WrapkitSession(WrapkitResponse(json={"timestamps": [1]}))
+    session.headers["User-Agent"] = "my-app/1.0"
+    assert len(SMARD(session=session).index(4068)) == 1
+    ((_, url, kwargs),) = session.calls
+    assert url == f"{client.BASE_URL}chart_data/4068/DE/index_hour.json"
+    assert "User-Agent" not in (kwargs.get("headers") or {})
+
+
+def test_session_without_user_agent_gets_the_clients() -> None:
+    """A session with requests' own User-Agent sends the client's."""
+    session = WrapkitSession(WrapkitResponse(json={"timestamps": [1]}))
+    smard = SMARD(session=session)
+    smard.index(4068)
+    ((_, _, kwargs),) = session.calls
+    assert kwargs["headers"]["User-Agent"] == smard.user_agent
+    assert "pysmard-client/" in smard.user_agent
+
+
+def test_only_the_answer_is_logged(caplog: pytest.LogCaptureFixture) -> None:
+    """No request line: wrapkit's DEBUG answer line names each request."""
+    with caplog.at_level(logging.DEBUG, logger="pysmard"):
+        make_client(FakeSession()).index(4068)
+    messages = [r.getMessage() for r in caplog.records]
+    assert len(messages) == 1
+    assert messages[0].startswith("HTTP 200 for the index of filter 4068, DE, hour in ")
+
+
+def test_own_session_is_closed() -> None:
+    """A session the client created is closed with it; a caller's is left open."""
+    closed: list[bool] = []
+    smard = SMARD()
+    smard.session.close = lambda: closed.append(True)  # type: ignore[method-assign]
+    with smard:
+        pass
+    assert closed == [True]
+    session = WrapkitSession()
+    with SMARD(session=session):
+        pass
+    assert not session.closed
 
 
 # --------------------------------------------------------------------------- #
@@ -268,6 +314,16 @@ def test_chunk_without_series() -> None:
     )
     with pytest.raises(SMARDError, match="no series list"):
         make_client(FakeSession(routes)).get_data(4068)
+
+
+def test_connection_error_keeps_its_type(sleeps: list[float]) -> None:
+    """A connection that keeps dropping is raised as the requests error."""
+    path = "chart_data/4068/DE/index_hour.json"
+    session = FakeSession({path: [requests.ConnectionError("reset")] * 4})
+    with pytest.raises(requests.ConnectionError, match="reset"):
+        make_client(session).index(4068)
+    assert session.gets.count(path) == 4
+    assert sleeps == [1.0, 2.0, 4.0]
 
 
 def test_server_errors_are_retried(sleeps: list[float]) -> None:

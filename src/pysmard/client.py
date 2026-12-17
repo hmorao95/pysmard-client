@@ -54,13 +54,13 @@ Example:
 from __future__ import annotations
 
 from pathlib import Path  # Paths of the files written.
-from typing import TYPE_CHECKING, Any, Literal, overload
+from typing import TYPE_CHECKING, Any, Literal, overload, override
 
 import pandas as pd  # The tabular data type returned throughout.
-import requests  # HTTP client for smard.de.
 
-# Shared plumbing of the wrappers (logging, throttle, retries, CLI, frames).
-from wrapkit.http import RateLimit, RetryPolicy, Throttle, get_with_retries, user_agent
+# Shared plumbing of the wrappers (the client base, logging, CLI, frames).
+from wrapkit.client import BaseClient
+from wrapkit.http import RateLimit
 from wrapkit.incremental import read_existing, select_new, upsert
 from wrapkit.io import write_frame
 from wrapkit.log import package_logger
@@ -86,6 +86,7 @@ if TYPE_CHECKING:
 
     # polars is an optional extra, imported lazily at runtime (as_polars).
     import polars as pl
+    import requests
 
 # Package name, also the logger name.
 _PACKAGE = "pysmard"
@@ -110,10 +111,6 @@ _HOST = "www.smard.de"
 # Where SMARD states its terms, including the open status of price data.
 _TERMS_URL = "https://www.smard.de/home/datennutzung"
 
-_USER_AGENT = user_agent(
-    "pysmard-client", "0.1", "https://github.com/hmorao95/pysmard-client"
-)
-
 _HTTP_NOT_FOUND = 404
 _HTTP_ERROR = 400
 
@@ -123,7 +120,7 @@ _log = package_logger(_PACKAGE)
 # --------------------------------------------------------------------------- #
 # Client
 # --------------------------------------------------------------------------- #
-class SMARD:
+class SMARD(BaseClient):
     """
     Client for the SMARD chart data of the Bundesnetzagentur.
 
@@ -143,7 +140,23 @@ class SMARD:
             connections.
         session (requests.Session | None): Optional pre-built HTTP session,
             used as passed.
+
+    The session, User-Agent, timeout, retries and throttle come from
+    :class:`wrapkit.client.BaseClient`; use the client in a ``with`` block,
+    or call ``close()``, to close a session it created.
     """
+
+    distribution = "pysmard-client"
+    project_url = "https://github.com/hmorao95/pysmard-client"
+    default_base_url = BASE_URL
+    default_timeout = 60.0
+    rate_limit = SMARD_LIMIT
+    throttle_key = _HOST
+    logger = _log
+    error_class = SMARDError
+    # A caller's session keeps its own User-Agent; the client's goes on a
+    # session it creates (and on a caller's that still has requests' own).
+    force_user_agent = False
 
     def __init__(
         self,
@@ -162,29 +175,25 @@ class SMARD:
             max_retries (int): Retries for 429 and 5xx answers and dropped
                 connections.
             session (requests.Session | None): Optional pre-built HTTP session.
-        """
-        self.timeout = timeout
-        self._policy = RetryPolicy(max_retries=max_retries)
-        if session is None:
-            session = requests.Session()
-            session.headers["User-Agent"] = _USER_AGENT
-        self.session = session
-        self.limit = SMARD_LIMIT
-        self._throttle = Throttle(
-            requests_per_second, _log, limit=SMARD_LIMIT, key=_HOST
+
+        Raises:
+            RateLimitError: If ``requests_per_second`` is faster than
+                :data:`SMARD_LIMIT`.
+        """  # ruff: ignore[docstring-extraneous-exception] - raised by wrapkit's Throttle
+        # BaseClient builds the throttle: SMARD_LIMIT, shared under _HOST.
+        super().__init__(
+            timeout=timeout,
+            requests_per_second=requests_per_second,
+            max_retries=max_retries,
+            session=session,
         )
+        if session is None:
+            # A session the client creates carries its User-Agent itself.
+            self.session.headers["User-Agent"] = self.user_agent
+        self.limit = SMARD_LIMIT
         # Chunk starts (ms) by (filter, region, resolution), in memory only.
         self._index: dict[tuple[int, str, str], list[int]] = {}
         self._price_noted = False
-
-    def __repr__(self) -> str:
-        """
-        Describe the client.
-
-        Returns:
-            str: ``SMARD(timeout=...)``.
-        """
-        return f"SMARD(timeout={self.timeout!r})"
 
     def clear(self) -> None:
         """Forget the chunk indexes this client has read."""
@@ -193,6 +202,68 @@ class SMARD:
     # ------------------------------------------------------------------ #
     # HTTP
     # ------------------------------------------------------------------ #
+    @override
+    def _announce(
+        self,
+        method: str,
+        label: str,
+        pairs: list[tuple[str, Any]],
+        body: object = None,
+    ) -> None:
+        """
+        Log nothing before a request: wrapkit's answer line names it.
+
+        The client never logged a request line; the DEBUG line wrapkit
+        writes for each answer (``HTTP 200 for <what> in 0.12s``) is its log
+        of every request.
+
+        Args:
+            method (str): The HTTP method.
+            label (str): What is asked.
+            pairs (list[tuple[str, Any]]): The query (none).
+            body (object): Unused: a GET has no body.
+        """
+        del method, label, pairs, body
+
+    @override
+    def _check(self, resp: requests.Response, label: str) -> None:
+        """
+        Raise :class:`SMARDError` for an HTTP error other than 404.
+
+        A 404 passes: :meth:`_get` reports it as "no data", with the path.
+
+        Args:
+            resp (requests.Response): The final answer (after retries).
+            label (str): What is asked.
+
+        Raises:
+            SMARDError: For a status of 400 or more, other than 404.
+        """
+        if resp.status_code >= _HTTP_ERROR and resp.status_code != _HTTP_NOT_FOUND:
+            msg = f"SMARD: HTTP {resp.status_code} for {label}: {resp.text.strip()[:200]!r}"
+            raise SMARDError(msg)
+
+    @override
+    def _decode_json(self, resp: requests.Response, label: str) -> Any:
+        """
+        Decode an answer, raising :class:`SMARDError` when it is not JSON.
+
+        Args:
+            resp (requests.Response): The answer.
+            label (str): What is asked.
+
+        Returns:
+            Any: The decoded JSON.
+
+        Raises:
+            SMARDError: If the answer is not JSON.
+        """
+        try:
+            return resp.json()
+        except ValueError as exc:
+            msg = f"SMARD answered something that is not JSON for {label}: {resp.text.strip()[:120]!r}"
+            raise SMARDError(msg) from exc
+
     def _get(self, path: str, what: str) -> dict[str, Any]:
         """
         GET one JSON file below :data:`BASE_URL`, retrying transient failures.
@@ -209,26 +280,11 @@ class SMARD:
                 combination), any other HTTP error, or an answer that is not a
                 JSON object.
         """
-        resp = get_with_retries(
-            self.session,
-            f"{BASE_URL}{path}",
-            policy=self._policy,
-            throttle=self._throttle,
-            logger=_log,
-            label=what,
-            timeout=self.timeout,
-        )
+        resp = self._send("GET", path, label=what)
         if resp.status_code == _HTTP_NOT_FOUND:
             msg = f"SMARD has no data for {what} (HTTP 404: {BASE_URL}{path})."
             raise SMARDError(msg)
-        if resp.status_code >= _HTTP_ERROR:
-            msg = f"SMARD: HTTP {resp.status_code} for {what}: {resp.text.strip()[:200]!r}"
-            raise SMARDError(msg)
-        try:
-            payload = resp.json()
-        except ValueError as exc:
-            msg = f"SMARD answered something that is not JSON for {what}: {resp.text.strip()[:120]!r}"
-            raise SMARDError(msg) from exc
+        payload = self._decode_json(resp, what)
         if not isinstance(payload, dict):
             msg = f"SMARD: unexpected answer for {what}: {str(payload)[:200]!r}"
             raise SMARDError(msg)

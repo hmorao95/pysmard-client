@@ -3,31 +3,27 @@
 from __future__ import annotations
 
 import pytest
-import wrapkit.http
+
+# wrapkit's fixtures: recorded sleeps, fresh throttles.
+pytest_plugins = ["wrapkit.testing"]
 
 
 @pytest.fixture(autouse=True)
-def sleeps(
-    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
-) -> list[float]:
+def sleeps(wrapkit_fresh_throttles: None, wrapkit_sleeps: list[float]) -> list[float]:
     """
     Record sleeps instead of sleeping, and reset the shared throttle.
 
     The client's throttle is shared by key across the process. Without this
     every test would wait a second per request and inherit the previous
-    test's request history. The live test is left alone: it really waits.
+    test's request history. wrapkit's clock moves on only by the sleeps
+    recorded, so the waits are exact. The live test is left alone: it really
+    waits.
 
     Args:
-        monkeypatch (pytest.MonkeyPatch): Patches the sleeps and the shared
-            throttle state.
-        request (pytest.FixtureRequest): Tells the live test apart.
+        wrapkit_fresh_throttles (None): Clears the shared throttle state.
+        wrapkit_sleeps (list[float]): The sleeps wrapkit asked for.
 
     Returns:
         list[float]: Every sleep requested during the test, in order.
     """
-    recorded: list[float] = []
-    if request.node.get_closest_marker("live"):
-        return recorded
-    monkeypatch.setattr(wrapkit.http, "_SHARED", {})
-    monkeypatch.setattr("wrapkit.http.time.sleep", recorded.append)
-    return recorded
+    return wrapkit_sleeps

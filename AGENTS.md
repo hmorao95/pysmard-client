@@ -23,7 +23,9 @@ Layout:
   - `cli.py`: the Fire CLI (`_Cli`) and the console-script entry point
     `cli()`; `main` is the same function, kept for `from pysmard import main`.
   - `client.py`: `SMARD`, the only module that makes HTTP requests (`_get`,
-    `BASE_URL`, `SMARD_LIMIT`), and the package logger.
+    `BASE_URL`, `SMARD_LIMIT`), and the package logger. `SMARD` is built on
+    wrapkit's `BaseClient`, which owns the session (`close`, `with`), the
+    User-Agent, the timeout, the retries and the throttle.
   - `exceptions.py`: `SMARDError` and wrapkit's `RateLimitError`.
   - `models.py`: `Filter`.
   - `filters.py`: the filter table (`FILTERS`) and its lookups
@@ -41,10 +43,11 @@ Layout:
   `.github/workflows/docs.yml`, not deployed.
 
 Shared plumbing comes from [`wrapkit`](https://github.com/hmorao95/wrapkit),
-pinned by git tag in `pyproject.toml`: the package logger, CLI logging and
-`run()`, `RateLimit` / `Throttle` / `RetryPolicy` / `get_with_retries`, the
-tidy and polars helpers, the incremental-update helpers and `write_frame`.
-Fix shared bugs there, release a tag, then bump the pin here.
+from PyPI (`wrapkit>=0.7,<0.8` in `pyproject.toml`): the client base class
+(`wrapkit.client.BaseClient`, with `RateLimit`, the throttle and the
+retries), the package logger, CLI logging and `run()`, the tidy and polars
+helpers, the incremental-update helpers and `write_frame`. Fix shared bugs
+there, release a version, then bump the requirement here.
 
 ## SMARD limits and quirks (keep handling them)
 
@@ -127,8 +130,15 @@ versions in `uv.lock` if it moved them past those.
 - **Typing**: `mypy --strict`; `from __future__ import annotations`.
 - **Exceptions**: assign the message to `msg`, then raise. API errors are
   `SMARDError` (a `RuntimeError`); bad arguments are `ValueError`.
-- **HTTP**: every request goes through `SMARD._get` (wrapkit's
-  `get_with_retries` on the shared throttle). Tests stub the session.
+- **HTTP**: every request goes through `SMARD._get`, which hands it to
+  `BaseClient._send` (retries, and the throttle shared under
+  `www.smard.de`) and reports a 404 as "no data" with the path. The
+  `BaseClient` hooks keep the rest: `_check` raises `SMARDError` for any
+  other error status, `_decode_json` for an answer that is not JSON, and
+  `_announce` logs no request line (wrapkit's DEBUG answer line names each
+  request). `force_user_agent` stays off: a session the client creates
+  carries the client's User-Agent, a caller's session keeps its own. Tests
+  stub the session.
 - **Naming**: SMARD calls its series ids "filters"; parameters keep the name
   `filter` (ruff's builtins check ignores it, see `pyproject.toml`).
 - **No cache**: the client stores no answers on disk. Do not add a cache;
@@ -141,7 +151,10 @@ versions in `uv.lock` if it moved them past those.
   `tests/fakes.py`. The fake session answers from routes, then from the
   fixture named after the requested file, else 404. `synthetic` builds
   routes for a made-up series.
-- `tests/conftest.py` records sleeps and resets the shared throttle.
+- `tests/conftest.py` loads `wrapkit.testing` (`pytest_plugins`); its autouse
+  `sleeps` fixture turns on `wrapkit_sleeps` (sleeps recorded, not slept,
+  on a clock that moves only by them) and `wrapkit_fresh_throttles`. Never
+  patch `wrapkit.http` internals.
 - CLI tests drive fire directly: `fire.Fire(cli._Cli, command=[...])`.
 
 ## Writing for human readers
