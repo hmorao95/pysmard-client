@@ -55,4 +55,6 @@ Constants
 Command line
 ------------
 
-.. autofunction:: pysmard.main
+.. autofunction:: pysmard.cli.cli
+
+``pysmard.main`` is the same function, under its former name.

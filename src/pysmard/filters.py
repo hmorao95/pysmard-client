@@ -1,6 +1,9 @@
 """
 The SMARD filter ids: what each series is, in English and German, and its unit.
 
+The table (:data:`FILTERS`) and its lookups by id or name (:func:`find_filters`,
+:func:`filter_id`, :func:`filters`). No HTTP.
+
 SMARD publishes no list of its ids. This table follows the community OpenAPI
 description (https://github.com/bundesAPI/smard-api, ``openapi.yaml``, read
 2026-12-05), checked against the live service on 2026-12-05. Where the two
@@ -21,46 +24,20 @@ Any other integer id can still be fetched: it simply has no name and no unit.
 
 from __future__ import annotations
 
+import re  # Splits filter lists and reads date-only bounds.
 import unicodedata  # Folds accents (Österreich ~ Osterreich) for lookups.
-from dataclasses import dataclass
+from collections.abc import Iterable  # Tells one filter from several.
 
-__all__ = ["FILTERS", "Filter"]
+import pandas as pd  # The tabular data type returned throughout.
+
+from pysmard.models import Filter
+
+__all__ = ["FILTERS", "Filter", "filter_id", "filters", "find_filters"]
 
 # Units: generation, consumption and their forecasts are energy per interval
 # (MWh in the hour, quarter-hour, day, ...); market prices are EUR per MWh.
 _MWH = "MWh"
 _EUR_MWH = "EUR/MWh"
-
-
-@dataclass(frozen=True)
-class Filter:
-    """
-    One SMARD series (a "filter" in SMARD's URLs).
-
-    Attributes:
-        id (int): The filter id used in the URLs.
-        name (str): English name.
-        name_de (str): German name, as SMARD labels the series.
-        category (str): ``generation``, ``consumption``,
-            ``generation_forecast``, ``consumption_forecast`` or ``price``.
-        unit (str): ``MWh`` (energy in each interval) or ``EUR/MWh``.
-    """
-
-    id: int
-    name: str
-    name_de: str
-    category: str
-    unit: str
-
-    @property
-    def is_price(self) -> bool:
-        """
-        Tell whether the series is a wholesale (day-ahead) price.
-
-        Returns:
-            bool: ``True`` for the ``price`` category.
-        """
-        return self.category == "price"
 
 
 def _f(id_: int, name: str, name_de: str, category: str) -> Filter:
@@ -193,3 +170,151 @@ def fold(text: str) -> str:
     """
     plain = unicodedata.normalize("NFKD", text.replace("ß", "ss"))
     return "".join(c for c in plain if not unicodedata.combining(c)).casefold()
+
+
+# --------------------------------------------------------------------------- #
+# Filters
+# --------------------------------------------------------------------------- #
+_CATEGORIES = (
+    "generation",
+    "consumption",
+    "generation_forecast",
+    "consumption_forecast",
+    "price",
+)
+
+
+def find_filters(query: str = "", category: str | None = None) -> list[Filter]:
+    """
+    Look filters up by part of their English or German name, or by id.
+
+    Matching ignores case and accents (``osterreich`` finds ``Österreich``).
+
+    Args:
+        query (str): Text to look for; ``""`` for all.
+        category (str | None): Keep one category only: ``generation``,
+            ``consumption``, ``generation_forecast``,
+            ``consumption_forecast`` or ``price``.
+
+    Returns:
+        list[Filter]: The matches, in table order.
+
+    Raises:
+        ValueError: If ``category`` is not one of the above.
+    """
+    if category is not None and category not in _CATEGORIES:
+        msg = f"Unknown category {category!r}; use one of {', '.join(_CATEGORIES)}."
+        raise ValueError(msg)
+    needle = fold(str(query).strip())
+    return [
+        f
+        for f in FILTERS.values()
+        if (category is None or f.category == category)
+        and (needle in fold(f.name) or needle in fold(f.name_de) or needle == str(f.id))
+    ]
+
+
+def filter_id(name: object) -> int:
+    """
+    Return the id of a filter given by id, or by English or German name.
+
+    A name matches exactly (ignoring case and accents) or, failing that, as
+    the only filter whose name contains it.
+
+    Args:
+        name (object): An id (``4068``, ``"4068"``) or a name
+            (``"Photovoltaics"``, ``"Photovoltaik"``, ``"wind onshore"``).
+
+    Returns:
+        int: The id. An integer id not in :data:`FILTERS` is returned as is.
+
+    Raises:
+        ValueError: If the name matches no filter, or several.
+    """
+    if isinstance(name, int) and not isinstance(name, bool):
+        return name
+    text = str(name).strip()
+    if text.isdigit():
+        return int(text)
+    needle = fold(text)
+    exact = [
+        f
+        for f in FILTERS.values()
+        if needle in {fold(f.name), fold(f.name_de), fold(f.name_de.split(": ", 1)[-1])}
+    ]
+    if len(exact) == 1:
+        return exact[0].id
+    found = exact or find_filters(text)
+    if len(found) == 1:
+        return found[0].id
+    if not found:
+        msg = f"No SMARD filter is called {text!r}; see pysmard.filters() or `smard filters`."
+        raise ValueError(msg)
+    names = "; ".join(f"{f.id} {f.name}" for f in found)
+    msg = f"{text!r} matches several SMARD filters ({names}); give the id."
+    raise ValueError(msg)
+
+
+def filters(category: str | None = None, query: str = "") -> pd.DataFrame:
+    """
+    Return the filter table, optionally one category or a name search only.
+
+    Args:
+        category (str | None): Keep one category only (see
+            :func:`find_filters`).
+        query (str): Keep the filters whose name contains this text.
+
+    Returns:
+        pd.DataFrame: ``filter``, ``name``, ``name_de``, ``category`` and
+        ``unit``, one row per filter.
+    """
+    rows = [
+        {
+            "filter": f.id,
+            "name": f.name,
+            "name_de": f.name_de,
+            "category": f.category,
+            "unit": f.unit,
+        }
+        for f in find_filters(query, category)
+    ]
+    frame = pd.DataFrame(
+        rows, columns=["filter", "name", "name_de", "category", "unit"]
+    )
+    frame["filter"] = frame["filter"].astype("Int64")
+    for col in ("name", "name_de", "category", "unit"):
+        frame[col] = frame[col].astype("string")
+    return frame
+
+
+def _filter_ids(values: object) -> list[int]:
+    """
+    Parse filters: one id or name, a ``,``/``;``-separated string, or a list.
+
+    Duplicates are dropped, keeping the first.
+
+    Args:
+        values (object): The argument.
+
+    Returns:
+        list[int]: The distinct ids in order.
+
+    Raises:
+        ValueError: If no filter is given, or one cannot be resolved.
+    """
+    if isinstance(values, str):
+        items: Iterable[object] = re.split(r"[,;]", values)
+    elif isinstance(values, Iterable):
+        items = values
+    else:
+        items = [values]
+    given = [v for v in items if str(v).strip()]
+    if not given:
+        msg = "No SMARD filter given."
+        raise ValueError(msg)
+    ids = list(dict.fromkeys(filter_id(v) for v in given))
+    bad = [i for i in ids if i <= 0]
+    if bad:
+        msg = f"SMARD filter ids are positive integers, got {bad!r}."
+        raise ValueError(msg)
+    return ids

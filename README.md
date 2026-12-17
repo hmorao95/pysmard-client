@@ -1,11 +1,13 @@
 # pysmard-client
 
 [![Tests](https://github.com/hmorao95/pysmard-client/actions/workflows/ci.yml/badge.svg)](https://github.com/hmorao95/pysmard-client/actions/workflows/ci.yml)
+[![Docs](https://github.com/hmorao95/pysmard-client/actions/workflows/docs.yml/badge.svg)](https://github.com/hmorao95/pysmard-client/actions/workflows/docs.yml)
 [![PyPI](https://img.shields.io/pypi/v/pysmard-client.svg)](https://pypi.org/project/pysmard-client/)
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Checked with mypy](https://img.shields.io/badge/mypy-checked-2a6db2.svg)](https://mypy-lang.org/)
+[![zizmor](https://img.shields.io/badge/%F0%9F%8C%88-zizmor-white?labelColor=white)](https://zizmor.sh/)
 ![Keep a Changelog](https://img.shields.io/badge/changelog-Keep%20a%20Changelog-orange.svg)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
 
@@ -249,6 +251,62 @@ detail or keep a full log:
 uv run smard --log-level INFO data 4068
 uv run smard --log-file run.log data 4068 --start 2026-01-01
 ```
+
+## Layout
+
+<!-- docs-layout-start -->
+
+The package follows the [layout shared by every wrapkit-based
+wrapper](https://github.com/hmorao95/wrapkit#wrapper-layout): `client.py` is
+the only module that makes HTTP requests and `cli.py` holds the command line
+and its entry point `pysmard.cli:cli`.
+
+```text
+src/pysmard/
+  __init__.py          Public package interface for `pysmard`.
+  __main__.py          Run the command-line interface as `python -m pysmard`.
+  cli.py               Command-line interface of `smard`.
+  client.py            Client for SMARD, the electricity market data of the
+                       Bundesnetzagentur.
+  exceptions.py        Exceptions raised by `pysmard`.
+  filters.py           The SMARD filter ids: what each series is, in English
+                       and German, and its unit.
+  frames.py            SMARD's answers turned into frames: the typed long
+                       frame, its rows from chart and table chunks, the tidy
+                       shape. No HTTP.
+  incremental.py       The last stored date of a CSV, where
+                       `pysmard.SMARD.update_csv` resumes.
+  models.py            The typed record of one SMARD series (`Filter`).
+  periods.py           Date bounds in Europe/Berlin time, millisecond
+                       timestamps and the chunks that cover a date range. No
+                       HTTP.
+  selection.py         The regions and resolutions SMARD serves, and the checks
+                       of those arguments.
+tests/
+  conftest.py          Shared pytest fixtures.
+  fakes.py             Fakes of SMARD's answers and of requests, shared by the
+                       tests.
+  test_cli.py          Tests for `pysmard.cli`; the network is faked.
+  test_client.py       Tests for `pysmard.client`, on recorded and synthetic
+                       answers; the network is faked.
+  test_exceptions.py   Tests for `pysmard.exceptions`.
+  test_filters.py      Tests for `pysmard.filters`.
+  test_frames.py       Tests for `pysmard.frames`.
+  test_incremental.py  Tests for `pysmard.incremental` and the CSV updates of
+                       `pysmard.SMARD`; the network is faked.
+  test_init.py         Tests for the package interface: exports and versions.
+  test_live.py         Live smoke test against smard.de (opt in with
+                       `-m live`).
+  test_main.py         Tests for `python -m pysmard`.
+  test_models.py       Tests for `pysmard.models`.
+  test_periods.py      Tests for `pysmard.periods`.
+  test_selection.py    Tests for `pysmard.selection`.
+  fixtures/            Recorded or synthetic answers; NOTICE.md gives their
+                       source.
+docs/                  Sphinx site.
+```
+
+<!-- docs-layout-end -->
 
 ## Development
 

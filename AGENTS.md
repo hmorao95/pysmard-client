@@ -16,12 +16,26 @@ extracts current incrementally; and has a python-fire CLI (`smard`). No key.
 
 Layout:
 
-- `src/pysmard/`: the package (`core.py` is the implementation; `filters.py`
-  the filter table; `__init__.py` re-exports; `__main__.py` enables
-  `python -m pysmard`).
+- `src/pysmard/`: the package.
+  - `__init__.py`: re-exports the public API and holds `__version__`.
+    `pysmard.filters` there is the `filters()` function, not the module.
+  - `__main__.py`: only enables `python -m pysmard` (runs `cli.cli`).
+  - `cli.py`: the Fire CLI (`_Cli`) and the console-script entry point
+    `cli()`; `main` is the same function, kept for `from pysmard import main`.
+  - `client.py`: `SMARD`, the only module that makes HTTP requests (`_get`,
+    `BASE_URL`, `SMARD_LIMIT`), and the package logger.
+  - `exceptions.py`: `SMARDError` and wrapkit's `RateLimitError`.
+  - `models.py`: `Filter`.
+  - `filters.py`: the filter table (`FILTERS`) and its lookups
+    (`find_filters`, `filter_id`, `filters`, `_filter_ids`).
+  - `selection.py`: `REGIONS`, `RESOLUTIONS` and their checks.
+  - `periods.py`: `TIMEZONE`, the date bounds and the chunk selection.
+  - `frames.py`: the typed long frame, the rows of chart and table chunks and
+    the tidy shape.
+  - `incremental.py`: the last stored date of a CSV (`_last_date`).
 - `tests/`: pytest suite on recorded and synthetic SMARD answers
-  (`tests/fixtures/`, volume series only, CC BY 4.0; see its `NOTICE.md`).
-  No network.
+  (`tests/fixtures/`, volume series only, CC BY 4.0; see its `NOTICE.md`),
+  one `test_<module>.py` per module, plus `test_live.py`. No network.
 - `outputs/`: default destination for CLI extracts (contents gitignored).
 - `docs/`: Sphinx site (MyST pages, autodoc API reference), built by
   `.github/workflows/docs.yml`, not deployed.
@@ -123,12 +137,12 @@ versions in `uv.lock` if it moved them past those.
 
 ## Tests
 
-- Never hit the network: use `_FakeSession` / `_client` in
-  `tests/test_pysmard.py`. The fake session answers from routes, then from
-  the fixture named after the requested file, else 404. `_synthetic` builds
+- Never hit the network: use `FakeSession` / `make_client` in
+  `tests/fakes.py`. The fake session answers from routes, then from the
+  fixture named after the requested file, else 404. `synthetic` builds
   routes for a made-up series.
 - `tests/conftest.py` records sleeps and resets the shared throttle.
-- CLI tests drive fire directly: `fire.Fire(core._Cli, command=[...])`.
+- CLI tests drive fire directly: `fire.Fire(cli._Cli, command=[...])`.
 
 ## Writing for human readers
 
@@ -173,13 +187,13 @@ redistributing is committed or shipped in the package.
 - Work on a branch, open a PR, squash-merge once CI is green.
 - Commit as the repo owner. Do not skip hooks.
 - Releasing (SemVer): move `[Unreleased]` items under a dated section, bump
-  the version in `pyproject.toml`, `CITATION.cff`, the README citation and
-  `uv.lock`, then `git tag -a vX.Y.Z` and `gh release create vX.Y.Z`.
+  the version in `pyproject.toml`, `__version__` in `src/pysmard/__init__.py`,
+  `CITATION.cff`, the README citation and `uv.lock`, then `git tag -a vX.Y.Z` and `gh release create vX.Y.Z`.
 - The package is published to PyPI as `pysmard-client`: publishing a GitHub release
   runs `.github/workflows/publish.yml` (uv build + `uv publish` via PyPI
   Trusted Publishing, no token; environment `pypi`), which first checks that
-  the tag, `pyproject.toml` and `CITATION.cff` versions agree. It can also be
-  run by hand (`workflow_dispatch`).
+  the tag, `pyproject.toml`, `CITATION.cff` and `__version__` agree. It can
+  also be run by hand (`workflow_dispatch`).
 - Workflow actions are pinned to commit SHAs (the version in a comment);
   Dependabot keeps the pins current, offering only releases at least seven
   days old.
