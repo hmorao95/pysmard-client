@@ -1,13 +1,18 @@
-"""Tests for :mod:`pysmard.filters`."""
+"""This module tests :mod:`pysmard.filters`."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import importlib
+import importlib  # For loading the filters module itself
 
-import pytest
+import pytest  # For parametrisation and raises checks
 
-from pysmard import SMARD
-from pysmard.filters import FILTERS, filter_id, filters, find_filters
+from pysmard import SMARD  # For the client's filter_id method
+from pysmard.filters import (
+    FILTERS,  # For the filter table
+    filter_id,  # For the id lookup
+    filters,  # For the table function
+    find_filters,  # For the name search
+)
 
 # ``pysmard.filters`` is the filters() function, so take the module by name.
 filters_module = importlib.import_module("pysmard.filters")
@@ -17,7 +22,7 @@ filters_module = importlib.import_module("pysmard.filters")
 # Filters
 # --------------------------------------------------------------------------- #
 def test_filter_table_checked_against_spec() -> None:
-    """The spec's disagreements are resolved as documented."""
+    """This function checks that the spec's disagreements are resolved as documented."""
     assert FILTERS[125].name == "Forecast generation: photovoltaics"
     assert 126 not in FILTERS
     assert FILTERS[257].name_de == "Marktpreis: Polen"
@@ -46,7 +51,7 @@ def test_filter_table_checked_against_spec() -> None:
     ],
 )
 def test_filter_id(name: object, expected: int | None) -> None:
-    """Ids pass through; names match exactly, or as the only match."""
+    """This function checks that ids pass through and names match exactly, or as the only match."""
     if expected is None:
         with pytest.raises(ValueError, match="No SMARD filter"):
             filter_id(name)
@@ -56,7 +61,7 @@ def test_filter_id(name: object, expected: int | None) -> None:
 
 
 def test_filter_id_ambiguous_and_bool() -> None:
-    """A name shared by several filters, and booleans, are refused."""
+    """This function checks that a name shared by several filters, and booleans, are refused."""
     with pytest.raises(ValueError, match="several SMARD filters"):
         filter_id("Photovoltaik")
     with pytest.raises(ValueError, match="No SMARD filter"):
@@ -64,7 +69,7 @@ def test_filter_id_ambiguous_and_bool() -> None:
 
 
 def test_find_filters_and_table() -> None:
-    """Lookups by text and category; the table as a frame."""
+    """This function checks that lookups work by text and category and the table comes as a frame."""
     wind = find_filters("wind")
     assert [f.id for f in wind] == [1225, 4067, 3791, 123, 5097]
     assert [f.id for f in find_filters("wind", "generation")] == [1225, 4067]
@@ -80,7 +85,7 @@ def test_find_filters_and_table() -> None:
 
 
 def test_filter_ids_parsing() -> None:
-    """Filters come as one, a list or a separated string; duplicates dropped."""
+    """This function checks that filters come as one, a list or a separated string, with duplicates dropped."""
     assert filters_module._filter_ids("4068, Wind onshore;4068") == [4068, 4067]
     assert filters_module._filter_ids([410, "4359"]) == [410, 4359]
     assert filters_module._filter_ids(4068) == [4068]

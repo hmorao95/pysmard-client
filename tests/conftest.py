@@ -1,8 +1,8 @@
-"""Shared pytest fixtures."""
+"""This module provides shared pytest fixtures."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import pytest
+import pytest  # For the autouse fixture
 
 # wrapkit's fixtures: recorded sleeps, fresh throttles.
 pytest_plugins = ["wrapkit.testing"]
@@ -11,7 +11,7 @@ pytest_plugins = ["wrapkit.testing"]
 @pytest.fixture(autouse=True)
 def sleeps(wrapkit_fresh_throttles: None, wrapkit_sleeps: list[float]) -> list[float]:
     """
-    Record sleeps instead of sleeping, and reset the shared throttle.
+    This function records sleeps instead of sleeping, and resets the shared throttle.
 
     The client's throttle is shared by key across the process. Without this
     every test would wait a second per request and inherit the previous

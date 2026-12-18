@@ -1,17 +1,17 @@
-"""Tests for :mod:`pysmard.periods`."""
+"""This module tests :mod:`pysmard.periods`."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import datetime as dt
+import datetime as dt  # For a date-only bound
 
-import pandas as pd
-import pytest
+import pandas as pd  # For the expected timestamps
+import pytest  # For raises checks
 
-from pysmard import periods
+from pysmard import periods  # For the helpers under test
 
 
 def test_bounds() -> None:
-    """Naive times are Berlin time; date-only ends cover the whole period."""
+    """This function checks that naive times are Berlin time and date-only ends cover the whole period."""
     utc = "UTC"
     assert periods._bound("2026-11-30", end=False) == pd.Timestamp(
         "2026-11-29 23:00", tz=utc
@@ -40,7 +40,7 @@ def test_bounds() -> None:
 
 
 def test_chunks_for() -> None:
-    """Only the chunks that overlap the range are picked."""
+    """This function checks that only the chunks that overlap the range are picked."""
     index = [0, 10, 20, 30]
     assert periods._chunks_for(index, 12, 25) == [10, 20]
     assert periods._chunks_for(index, 10, 19) == [10]

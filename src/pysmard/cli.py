@@ -1,5 +1,5 @@
 """
-Command-line interface of ``smard``.
+This module provides the command-line interface of ``smard``.
 
 The :class:`_Cli` facade over :class:`~pysmard.SMARD`, which `python-fire
 <https://github.com/google/python-fire>`_ turns into a command-line
@@ -10,26 +10,31 @@ Command line:
     smard filters --query wind
 """
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-from pathlib import Path  # Paths of the files written.
-from typing import TYPE_CHECKING, Any
+from pathlib import Path  # For checking whether the CSV exists
+from typing import TYPE_CHECKING, Any  # For type-only imports and the update options
 
-import requests  # HTTP client for smard.de.
+import requests  # For the HTTP errors the CLI reports
 
 # Shared plumbing of the wrappers (logging, throttle, retries, CLI, frames).
-from wrapkit.cli import as_text, resolve_out, run, set_parse_fns
-from wrapkit.io import write_frame
-from wrapkit.log import configure_logging
+from wrapkit.cli import (
+    as_text,  # For passing Fire values on as text
+    resolve_out,  # For sending bare file names to outputs/
+    run,  # For running the Fire CLI with one-line errors
+    set_parse_fns,  # For keeping raw arguments as text
+)
+from wrapkit.io import write_frame  # For writing a result to a file
+from wrapkit.log import configure_logging  # For the CLI's console and file logging
 
-from pysmard.client import SMARD, _log
-from pysmard.filters import filters
+from pysmard.client import SMARD, _log  # For the client and the package logger
+from pysmard.filters import filters  # For the filter table command
 
 if TYPE_CHECKING:
     # Imported only for type checking; these names are used purely in annotations.
 
     # polars is an optional extra, imported lazily at runtime (as_polars).
-    import pandas as pd
+    import pandas as pd  # For the frame type in annotations
 
 # Marks the handlers the CLI installs, so a second call replaces them.
 _CLI_HANDLER_FLAG = "_pysmard_cli_handler"
@@ -48,7 +53,7 @@ _BOOL_FLAGS = ("tidy", "keep_missing")
 
 class _Cli:
     """
-    Command-line facade over :class:`SMARD`, exposed through python-fire.
+    This class is the command-line facade over :class:`SMARD`, exposed through python-fire.
 
     Each method becomes a subcommand. Tables are returned as text; with
     ``--out`` the result is written instead (the suffix picks CSV, Excel,
@@ -58,7 +63,7 @@ class _Cli:
 
     def __init__(self, log_level: str = "WARNING", log_file: str | None = None) -> None:
         """
-        Set up CLI logging and a default :class:`SMARD` client.
+        This method sets up CLI logging and a default :class:`SMARD` client.
 
         Tests replace ``SMARD`` with a client fed by a fake session.
 
@@ -79,7 +84,7 @@ class _Cli:
     @staticmethod
     def _show(frame: pd.DataFrame, out: str | None) -> str:
         """
-        Render a frame as text, or write it to ``out``.
+        This method renders a frame as text, or writes it to ``out``.
 
         Args:
             frame (pd.DataFrame): The result.
@@ -105,7 +110,7 @@ class _Cli:
         out: str | None = None,
     ) -> str:
         """
-        Fetch the values of one or more series.
+        This method fetches the values of one or more series.
 
         Args:
             filter (str): Filter ids or names, separated by ``,``.
@@ -140,7 +145,7 @@ class _Cli:
         out: str | None = None,
     ) -> str:
         """
-        Show the latest published value of each series.
+        This method shows the latest published value of each series.
 
         Args:
             filter (str): Filter ids or names, separated by ``,``.
@@ -162,7 +167,7 @@ class _Cli:
         out: str | None = None,
     ) -> str:
         """
-        List the known filters (no request is sent).
+        This method lists the known filters (no request is sent).
 
         Args:
             category (str | None): ``generation``, ``consumption``,
@@ -178,7 +183,7 @@ class _Cli:
 
     def index(self, filter: str, region: str = "DE", resolution: str = "hour") -> str:
         """
-        List the chunks of a series (their UTC starts).
+        This method lists the chunks of a series (their UTC starts).
 
         Args:
             filter (str): One filter id or name.
@@ -199,7 +204,7 @@ class _Cli:
         out: str | None = None,
     ) -> str:
         """
-        Show one chunk of quarter-hour table data.
+        This method shows one chunk of quarter-hour table data.
 
         Args:
             filter (str): One filter id or name.
@@ -227,7 +232,7 @@ class _Cli:
         tidy: bool = False,  # ruff: ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument] - a Fire flag
     ) -> str:
         """
-        Incrementally update a CSV and report the row count.
+        This method updates a CSV incrementally and reports the row count.
 
         Args:
             path (str): CSV to create or update; a bare name goes to ``outputs/``.
@@ -262,7 +267,7 @@ set_parse_fns(_Cli, dict.fromkeys(_RAW_TEXT_ARGS, str))
 
 def cli() -> None:
     """
-    Run the Fire-generated command-line interface (the console script).
+    This function runs the Fire-generated command-line interface (the console script).
 
     An expected error (unknown filter, region or resolution, a bad date, no
     data for a combination, SMARD error, HTTP failure) prints a concise

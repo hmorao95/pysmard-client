@@ -1,24 +1,30 @@
-"""Tests for :mod:`pysmard.incremental` and the CSV updates of :class:`pysmard.SMARD`; the network is faked."""
+"""This module tests :mod:`pysmard.incremental` and the CSV updates of :class:`pysmard.SMARD`; the network is faked."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-from pathlib import Path
+from pathlib import Path  # For the temporary CSV paths
 
-import pandas as pd
-import pytest
+import pandas as pd  # For timestamps and reading back the CSV
+import pytest  # For parametrisation and raises checks
 
-from fakes import FakeSession, Reply, hours, make_client, synthetic
-from pysmard import incremental
+from fakes import (
+    FakeSession,  # For the fake session
+    Reply,  # For the route type
+    hours,  # For hourly values
+    make_client,  # For the fake-backed client
+    synthetic,  # For synthetic series routes
+)
+from pysmard import incremental  # For the last-date helper
 
 
 def _three(t0: int, *values: float) -> dict[str, Reply]:
-    """Routes for a synthetic wind series with one chunk."""
+    """This function builds the routes for a synthetic wind series with one chunk."""
     return synthetic(4067, "DE", {t0: hours(t0, *values)})
 
 
 @pytest.mark.parametrize("tidy", [False, True])
 def test_update_csv(tmp_path: Path, *, tidy: bool) -> None:
-    """Create, then add new rows and revisions, then report up to date."""
+    """This function checks that update_csv creates the CSV, then adds new rows and revisions, then reports it up to date."""
     t0 = 1_700_000_000_000
     path = tmp_path / "wind.csv"
     start = pd.Timestamp(t0, unit="ms", tz="UTC")
@@ -39,7 +45,7 @@ def test_update_csv(tmp_path: Path, *, tidy: bool) -> None:
 
 
 def test_update_csv_edges(tmp_path: Path) -> None:
-    """Nothing fetched writes nothing; a foreign CSV is refused."""
+    """This function checks that nothing fetched writes nothing; a foreign CSV is refused."""
     path = tmp_path / "none.csv"
     empty = make_client(FakeSession(synthetic(4067, "DE", {5: []})))
     assert empty.update_csv(path, 4067).empty
@@ -54,7 +60,7 @@ def test_update_csv_edges(tmp_path: Path) -> None:
 
 
 def test_new_observations_against_frame() -> None:
-    """Against a frame, unchanged rows are left out."""
+    """This function checks that, against a frame, unchanged rows are left out."""
     t0 = 1_700_000_000_000
     client = make_client(FakeSession(_three(t0, 1, 2)))
     prior = client.get_data(4067)

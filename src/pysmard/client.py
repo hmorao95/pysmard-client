@@ -1,5 +1,5 @@
 """
-Client for SMARD, the electricity market data of the Bundesnetzagentur.
+This module provides the client for SMARD, the electricity market data of the Bundesnetzagentur.
 
 SMARD (https://www.smard.de) publishes German, Austrian and Luxembourg
 electricity generation by source, consumption, forecasts and day-ahead market
@@ -51,42 +51,53 @@ Example:
     >>> smard.latest("Wind onshore")
 """
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-from pathlib import Path  # Paths of the files written.
-from typing import TYPE_CHECKING, Any, Literal, overload, override
+from pathlib import Path  # For the output paths
+from typing import (
+    TYPE_CHECKING,  # For imports needed only by the type checker
+    Any,  # For loose JSON and option types
+    Literal,  # For the as_polars overload flags
+    overload,  # For the signatures per output type
+    override,  # For marking the BaseClient hooks
+)
 
-import pandas as pd  # The tabular data type returned throughout.
+import pandas as pd  # For the data frames returned
 
 # Shared plumbing of the wrappers (the client base, logging, CLI, frames).
-from wrapkit.client import BaseClient
-from wrapkit.http import RateLimit
-from wrapkit.incremental import read_existing, select_new, upsert
-from wrapkit.io import write_frame
-from wrapkit.log import package_logger
+from wrapkit.client import BaseClient  # For the shared HTTP client base
+from wrapkit.http import RateLimit  # For the request limit
+from wrapkit.incremental import read_existing, select_new, upsert  # For the CSV upsert
+from wrapkit.io import write_frame  # For writing datasets to files
+from wrapkit.log import package_logger  # For the package's logger
 
-from pysmard.exceptions import SMARDError
-from pysmard.filters import FILTERS, _filter_ids, filter_id, filters
-from pysmard.frames import (
-    _KEYS,
-    _empty,
-    _finish,
-    _series_rows,
-    _table_rows,
-    _to_tidy,
-    _typed,
+from pysmard.exceptions import SMARDError  # For the errors the client raises
+from pysmard.filters import (
+    FILTERS,  # For the price flags
+    _filter_ids,  # For parsing filter arguments
+    filter_id,  # For the filter_id method
+    filters,  # For the filters method
 )
-from pysmard.incremental import _last_date
-from pysmard.periods import _bound, _chunks_for, _ms
-from pysmard.selection import _region, _resolution
+from pysmard.frames import (
+    _KEYS,  # For the row key columns
+    _empty,  # For empty results
+    _finish,  # For the output options
+    _series_rows,  # For chart chunk rows
+    _table_rows,  # For table chunk rows
+    _to_tidy,  # For the tidy shape
+    _typed,  # For typing the long frame
+)
+from pysmard.incremental import _last_date  # For where an update resumes
+from pysmard.periods import _bound, _chunks_for, _ms  # For range bounds and chunks
+from pysmard.selection import _region, _resolution  # For the argument checks
 
 if TYPE_CHECKING:
     # Imported only for type checking; these names are used purely in annotations.
-    from collections.abc import Mapping
+    from collections.abc import Mapping  # For option mappings in annotations
 
     # polars is an optional extra, imported lazily at runtime (as_polars).
-    import polars as pl
-    import requests
+    import polars as pl  # For the polars return types
+    import requests  # For the session type
 
 # Package name, also the logger name.
 _PACKAGE = "pysmard"
@@ -122,7 +133,7 @@ _log = package_logger(_PACKAGE)
 # --------------------------------------------------------------------------- #
 class SMARD(BaseClient):
     """
-    Client for the SMARD chart data of the Bundesnetzagentur.
+    This class is the client for the SMARD chart data of the Bundesnetzagentur.
 
     Construct once and reuse. Requests share one HTTP session and wait on one
     throttle held to :data:`SMARD_LIMIT` (one request a second), shared by
@@ -166,7 +177,7 @@ class SMARD(BaseClient):
         session: requests.Session | None = None,
     ) -> None:
         """
-        Set up the client; no request is sent.
+        This method sets up the client; no request is sent.
 
         Args:
             timeout (float): Seconds to wait for an answer.
@@ -196,7 +207,7 @@ class SMARD(BaseClient):
         self._price_noted = False
 
     def clear(self) -> None:
-        """Forget the chunk indexes this client has read."""
+        """This method forgets the chunk indexes this client has read."""
         self._index.clear()
 
     # ------------------------------------------------------------------ #
@@ -211,7 +222,7 @@ class SMARD(BaseClient):
         body: object = None,
     ) -> None:
         """
-        Log nothing before a request: wrapkit's answer line names it.
+        This method logs nothing before a request: wrapkit's answer line names it.
 
         The client never logged a request line; the DEBUG line wrapkit
         writes for each answer (``HTTP 200 for <what> in 0.12s``) is its log
@@ -228,7 +239,7 @@ class SMARD(BaseClient):
     @override
     def _check(self, resp: requests.Response, label: str) -> None:
         """
-        Raise :class:`SMARDError` for an HTTP error other than 404.
+        This method raises :class:`SMARDError` for an HTTP error other than 404.
 
         A 404 passes: :meth:`_get` reports it as "no data", with the path.
 
@@ -246,7 +257,7 @@ class SMARD(BaseClient):
     @override
     def _decode_json(self, resp: requests.Response, label: str) -> Any:
         """
-        Decode an answer, raising :class:`SMARDError` when it is not JSON.
+        This method decodes an answer, raising :class:`SMARDError` when it is not JSON.
 
         Args:
             resp (requests.Response): The answer.
@@ -266,7 +277,7 @@ class SMARD(BaseClient):
 
     def _get(self, path: str, what: str) -> dict[str, Any]:
         """
-        GET one JSON file below :data:`BASE_URL`, retrying transient failures.
+        This method fetches one JSON file below :data:`BASE_URL`, retrying transient failures.
 
         Args:
             path (str): The path, such as ``chart_data/410/DE/index_hour.json``.
@@ -292,7 +303,7 @@ class SMARD(BaseClient):
 
     def _index_ms(self, fid: int, region: str, resolution: str) -> list[int]:
         """
-        Return the chunk starts of a series, reading the index once per client.
+        This method returns the chunk starts of a series, reading the index once per client.
 
         Args:
             fid (int): Filter id.
@@ -322,7 +333,7 @@ class SMARD(BaseClient):
         self, fid: int, region: str, resolution: str, start: int
     ) -> list[dict[str, Any]]:
         """
-        Fetch one chart chunk as rows.
+        This method fetches one chart chunk as rows.
 
         Args:
             fid (int): Filter id.
@@ -340,7 +351,7 @@ class SMARD(BaseClient):
 
     def _note_prices(self, ids: list[int]) -> None:
         """
-        Warn once per client that SMARD's price data have an open licence.
+        This method warns once per client that SMARD's price data have an open licence.
 
         Args:
             ids (list[int]): The filters asked for.
@@ -363,7 +374,7 @@ class SMARD(BaseClient):
         self, filter: object, region: str = "DE", resolution: str = "hour"
     ) -> list[pd.Timestamp]:
         """
-        List the chunks of a series: the UTC start of each.
+        This method lists the chunks of a series: the UTC start of each.
 
         Hourly and quarter-hour chunks hold a week (from Monday 00:00
         Europe/Berlin), the others a year. The index is read once per client.
@@ -397,7 +408,7 @@ class SMARD(BaseClient):
         keep_missing: bool = False,
     ) -> pd.DataFrame:
         """
-        Fetch the chunks covering a range, for every filter asked for.
+        This method fetches the chunks covering a range, for every filter asked for.
 
         Args:
             filter (object): Filter ids or names.
@@ -496,7 +507,7 @@ class SMARD(BaseClient):
         as_polars: bool = False,
     ) -> pd.DataFrame | pl.DataFrame:
         """
-        Fetch the values of one or more series over a range of dates.
+        This method fetches the values of one or more series over a range of dates.
 
         Reads each series' chunk index (once per client) and fetches only the
         chunks that overlap the range: a week of hourly data is one or two
@@ -568,7 +579,7 @@ class SMARD(BaseClient):
         as_polars: bool = False,
     ) -> pd.DataFrame | pl.DataFrame:
         """
-        Return the latest published value of each series.
+        This method returns the latest published value of each series.
 
         Reads the latest chunk; when it holds no value yet (a new week has
         just begun), the chunk before it.
@@ -601,7 +612,7 @@ class SMARD(BaseClient):
         self, filter: object, region: str = "DE", timestamp: object = None
     ) -> pd.DataFrame:
         """
-        Read one chunk of SMARD's quarter-hour table data.
+        This method reads one chunk of SMARD's quarter-hour table data.
 
         The table files sit beside the chart files but exist for some weeks
         only (SMARD answers 404 for recent weeks of many series); prefer
@@ -660,7 +671,7 @@ class SMARD(BaseClient):
     @staticmethod
     def filters(category: str | None = None, query: str = "") -> pd.DataFrame:
         """
-        Return the filter table (see :func:`filters`); no request is sent.
+        This method returns the filter table (see :func:`filters`); no request is sent.
 
         Args:
             category (str | None): Keep one category only.
@@ -675,7 +686,7 @@ class SMARD(BaseClient):
     @staticmethod
     def filter_id(name: object) -> int:
         """
-        Return the id of a filter given by id or name (see :func:`filter_id`).
+        This method returns the id of a filter given by id or name (see :func:`filter_id`).
 
         Args:
             name (object): An id or an English or German name.
@@ -690,7 +701,7 @@ class SMARD(BaseClient):
     # ------------------------------------------------------------------ #
     def _pandas(self, filter: object, options: Mapping[str, Any]) -> pd.DataFrame:
         """
-        Fetch values as a pandas frame, for the writers and updates.
+        This method fetches values as a pandas frame, for the writers and updates.
 
         Args:
             filter (object): Filter ids or names.
@@ -712,7 +723,7 @@ class SMARD(BaseClient):
         **kwargs: Any,
     ) -> Path:
         """
-        Fetch values and write them to a file.
+        This method fetches values and writes them to a file.
 
         Args:
             path (str | Path): Destination.
@@ -730,7 +741,7 @@ class SMARD(BaseClient):
 
     def to_csv(self, path: str | Path, filter: object, **kwargs: Any) -> Path:
         """
-        Fetch values and write them to a CSV file (dates in ISO 8601 with offset).
+        This method fetches values and writes them to a CSV file (dates in ISO 8601 with offset).
 
         Args:
             path (str | Path): Destination.
@@ -745,7 +756,7 @@ class SMARD(BaseClient):
 
     def to_excel(self, path: str | Path, filter: object, **kwargs: Any) -> Path:
         """
-        Fetch values and write them to an Excel workbook.
+        This method fetches values and writes them to an Excel workbook.
 
         Excel has no time zones: ``date`` is written as UTC wall time and
         ``date_local`` as Berlin wall time.
@@ -762,7 +773,7 @@ class SMARD(BaseClient):
 
     def to_parquet(self, path: str | Path, filter: object, **kwargs: Any) -> Path:
         """
-        Fetch values and write them to a Parquet file.
+        This method fetches values and writes them to a Parquet file.
 
         Args:
             path (str | Path): Destination ``.parquet``.
@@ -776,7 +787,7 @@ class SMARD(BaseClient):
 
     def to_json(self, path: str | Path, filter: object, **kwargs: Any) -> Path:
         """
-        Fetch values and write them to a JSON file (one record per row).
+        This method fetches values and writes them to a JSON file (one record per row).
 
         Args:
             path (str | Path): Destination ``.json``.
@@ -800,7 +811,7 @@ class SMARD(BaseClient):
         **kwargs: Any,
     ) -> pd.DataFrame:
         """
-        Fetch only the values missing from an already-extracted set.
+        This method fetches only the values missing from an already-extracted set.
 
         The file-free building block behind :meth:`update_csv`: fetches with
         :meth:`get_data` and returns the rows whose key (filter, region,
@@ -839,7 +850,7 @@ class SMARD(BaseClient):
         **kwargs: Any,
     ) -> pd.DataFrame:
         """
-        Incrementally update a CSV with new and revised values.
+        This method updates a CSV incrementally with new and revised values.
 
         On the first run the whole range is written (from ``start``, or the
         latest chunk). Later runs re-fetch from ``lookback_days`` days before

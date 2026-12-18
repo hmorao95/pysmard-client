@@ -1,18 +1,18 @@
-"""The last stored date of a CSV, where :meth:`pysmard.SMARD.update_csv` resumes."""
+"""This module finds the last stored date of a CSV, where :meth:`pysmard.SMARD.update_csv` resumes."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING  # For type-only imports
 
-import pandas as pd  # The tabular data type returned throughout.
+import pandas as pd  # For reading the stored dates
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from pathlib import Path  # For the CSV path type
 
 
 def _last_date(path: Path) -> pd.Timestamp | None:
     """
-    Return the last stored date of the series that lags most in a CSV.
+    This function returns the last stored date of the series that lags most in a CSV.
 
     Args:
         path (Path): The CSV.

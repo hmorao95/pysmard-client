@@ -1,17 +1,17 @@
-"""Tests for :mod:`pysmard.selection`."""
+"""This module tests :mod:`pysmard.selection`."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import pytest
+import pytest  # For raises checks
 
-from pysmard import selection
+from pysmard import selection  # For the argument checks under test
 
 
 # --------------------------------------------------------------------------- #
 # Arguments
 # --------------------------------------------------------------------------- #
 def test_region_and_resolution() -> None:
-    """Codes are checked and spelled as SMARD spells them."""
+    """This function checks that codes are checked and spelled as SMARD spells them."""
     assert selection._region("de-lu") == "DE-LU"
     assert selection._region("tennet") == "TenneT"
     with pytest.raises(ValueError, match="Unknown SMARD region"):

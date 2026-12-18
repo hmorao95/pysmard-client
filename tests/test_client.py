@@ -1,35 +1,40 @@
-"""Tests for :mod:`pysmard.client`, on recorded and synthetic answers; the network is faked."""
+"""This module tests :mod:`pysmard.client`, on recorded and synthetic answers; the network is faked."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import logging
-from pathlib import Path
+import logging  # For the log levels captured
+from pathlib import Path  # For the temporary output path
 
-import pandas as pd
-import pytest
-import requests
-from wrapkit.http import RateLimitError
-from wrapkit.testing import FakeResponse as WrapkitResponse
-from wrapkit.testing import FakeSession as WrapkitSession
+import pandas as pd  # For the expected timestamps
+import pytest  # For fixtures, raises checks and approx
+import requests  # For the connection errors raised
+from wrapkit.http import RateLimitError  # For the rate-limit error
+from wrapkit.testing import FakeResponse as WrapkitResponse  # For fake answers
+from wrapkit.testing import FakeSession as WrapkitSession  # For wrapkit's fake session
 
 from fakes import (
-    HOUR_MS,
-    PV_EARLIER,
-    PV_LAST,
-    TABLE_WEEK,
-    FakeResponse,
-    FakeSession,
-    hours,
-    load_fixture,
-    make_client,
-    synthetic,
-    table_routes,
+    HOUR_MS,  # For an hour in milliseconds
+    PV_EARLIER,  # For the earlier photovoltaics chunk
+    PV_LAST,  # For the last photovoltaics chunk
+    TABLE_WEEK,  # For the recorded table week
+    FakeResponse,  # For fake answers
+    FakeSession,  # For the fake session
+    hours,  # For hourly synthetic values
+    load_fixture,  # For the recorded answers
+    make_client,  # For the fake-backed client
+    synthetic,  # For synthetic series routes
+    table_routes,  # For the table routes
 )
-from pysmard import SMARD, SMARDError, client, frames
+from pysmard import (
+    SMARD,  # For the client under test
+    SMARDError,  # For the error expected
+    client,  # For the client module
+    frames,  # For the frame columns
+)
 
 
 def test_repr_session_and_no_disk_state() -> None:
-    """The repr is short, a new session names the package, there is no cache."""
+    """This function checks that the repr is short, a new session names the package, there is no cache."""
     client = SMARD()
     assert repr(client) == "SMARD(timeout=60.0)"
     assert "pysmard-client" in str(client.session.headers["User-Agent"])
@@ -38,7 +43,7 @@ def test_repr_session_and_no_disk_state() -> None:
 
 
 def test_callers_session_keeps_its_user_agent() -> None:
-    """A caller's session with its own User-Agent keeps it (force_user_agent off)."""
+    """This function checks that a caller's session with its own User-Agent keeps it (force_user_agent off)."""
     session = WrapkitSession(WrapkitResponse(json={"timestamps": [1]}))
     session.headers["User-Agent"] = "my-app/1.0"
     assert len(SMARD(session=session).index(4068)) == 1
@@ -48,7 +53,7 @@ def test_callers_session_keeps_its_user_agent() -> None:
 
 
 def test_session_without_user_agent_gets_the_clients() -> None:
-    """A session with requests' own User-Agent sends the client's."""
+    """This function checks that a session with requests' own User-Agent sends the client's."""
     session = WrapkitSession(WrapkitResponse(json={"timestamps": [1]}))
     smard = SMARD(session=session)
     smard.index(4068)
@@ -58,7 +63,7 @@ def test_session_without_user_agent_gets_the_clients() -> None:
 
 
 def test_only_the_answer_is_logged(caplog: pytest.LogCaptureFixture) -> None:
-    """No request line: wrapkit's DEBUG answer line names each request."""
+    """This function checks that no request line is logged: wrapkit's DEBUG answer line names each request."""
     with caplog.at_level(logging.DEBUG, logger="pysmard"):
         make_client(FakeSession()).index(4068)
     messages = [r.getMessage() for r in caplog.records]
@@ -67,7 +72,7 @@ def test_only_the_answer_is_logged(caplog: pytest.LogCaptureFixture) -> None:
 
 
 def test_own_session_is_closed() -> None:
-    """A session the client created is closed with it; a caller's is left open."""
+    """This function checks that a session the client created is closed with it; a caller's is left open."""
     closed: list[bool] = []
     smard = SMARD()
     smard.session.close = lambda: closed.append(True)  # type: ignore[method-assign]
@@ -84,7 +89,7 @@ def test_own_session_is_closed() -> None:
 # Limits
 # --------------------------------------------------------------------------- #
 def test_rate_limit_constant() -> None:
-    """One request a second, with its source; no daily quota."""
+    """This function checks that the limit is one request a second, with its source and no daily quota."""
     limit = client.SMARD_LIMIT
     assert limit.interval == pytest.approx(1.0)
     assert limit.per_day is None
@@ -94,14 +99,14 @@ def test_rate_limit_constant() -> None:
 
 
 def test_faster_rate_refused_slower_allowed() -> None:
-    """A rate above the limit raises; a slower one is accepted."""
+    """This function checks that a rate above the limit raises; a slower one is accepted."""
     with pytest.raises(RateLimitError):
         SMARD(requests_per_second=2)
     SMARD(requests_per_second=0.5)
 
 
 def test_requests_wait_on_one_throttle(sleeps: list[float]) -> None:
-    """Every request waits on the shared throttle, across clients."""
+    """This function checks that every request waits on the shared throttle, across clients."""
     session = FakeSession()
     make_client(session).get_data(4068, start="2026-11-16", end="2026-11-16")
     make_client(session).get_data(4068, start="2026-11-16", end="2026-11-16")
@@ -114,7 +119,7 @@ def test_requests_wait_on_one_throttle(sleeps: list[float]) -> None:
 # Data
 # --------------------------------------------------------------------------- #
 def test_get_data_recorded_week() -> None:
-    """A day of recorded photovoltaics: one chunk, typed long rows."""
+    """This function checks that a day of recorded photovoltaics comes from one chunk as typed long rows."""
     session = FakeSession()
     frame = make_client(session).get_data(
         "Photovoltaics", start="2026-11-16", end="2026-11-16"
@@ -142,7 +147,7 @@ def test_get_data_recorded_week() -> None:
 
 
 def test_index_is_memoised_per_client() -> None:
-    """The index is read once per client and listed as UTC timestamps."""
+    """This function checks that the index is read once per client and listed as UTC timestamps."""
     session = FakeSession()
     client = make_client(session)
     stamps = client.index(4068)
@@ -157,7 +162,7 @@ def test_index_is_memoised_per_client() -> None:
 
 
 def test_default_range_is_latest_chunk_without_nulls() -> None:
-    """No start: the latest chunk; SMARD's trailing nulls are dropped."""
+    """This function checks that with no start the latest chunk is read and SMARD's trailing nulls are dropped."""
     session = FakeSession()
     client = make_client(session)
     frame = client.get_data(4068)
@@ -176,7 +181,7 @@ def test_default_range_is_latest_chunk_without_nulls() -> None:
 
 
 def test_dst_day_has_25_hours() -> None:
-    """The day the clocks go back has 25 hours, two of them at 02:00 local."""
+    """This function checks that the day the clocks go back has 25 hours, two of them at 02:00 local."""
     frame = make_client(FakeSession()).get_data(
         410, start="2026-10-25", end="2026-10-25"
     )
@@ -188,7 +193,7 @@ def test_dst_day_has_25_hours() -> None:
 
 
 def test_daily_resolution() -> None:
-    """Daily values: a yearly chunk, dated at local midnight."""
+    """This function checks that daily values come from a yearly chunk, dated at local midnight."""
     frame = make_client(FakeSession()).get_data(
         410, resolution="day", start="2026-01-01", end="2026-01-05"
     )
@@ -198,7 +203,7 @@ def test_daily_resolution() -> None:
 
 
 def test_range_across_chunks_and_filters() -> None:
-    """Several filters, a range over two chunks, unknown id without name."""
+    """This function checks that several filters and a range over two chunks are fetched, an unknown id without a name."""
     week = 7 * 24 * HOUR_MS
     t0 = 1_700_000_000_000
     routes = {
@@ -221,7 +226,7 @@ def test_range_across_chunks_and_filters() -> None:
 
 
 def test_tidy_and_polars() -> None:
-    """The tidy shape (UTC dates) and polars output."""
+    """This function checks that the tidy shape has UTC dates and that polars output works."""
     client = make_client(FakeSession())
     tidy = client.get_data(4068, start="2026-11-16", end="2026-11-16", tidy=True)
     assert list(tidy.columns) == [
@@ -243,7 +248,7 @@ def test_tidy_and_polars() -> None:
 
 
 def test_prices_are_synthetic_and_flagged(caplog: pytest.LogCaptureFixture) -> None:
-    """Price series carry EUR/MWh; the licensing note is logged once per client."""
+    """This function checks that price series carry EUR/MWh; the licensing note is logged once per client."""
     t0 = 1_700_000_000_000
     # Synthetic prices: made-up values, not SMARD data.
     session = FakeSession(synthetic(4169, "DE-LU", {t0: hours(t0, 12.5, -3.0, None)}))
@@ -258,7 +263,7 @@ def test_prices_are_synthetic_and_flagged(caplog: pytest.LogCaptureFixture) -> N
 
 
 def test_latest_falls_back_to_previous_chunk() -> None:
-    """The latest value; a chunk without values yet falls back to the one before."""
+    """This function checks that latest falls back to the chunk before when one has no values yet."""
     week = 7 * 24 * HOUR_MS
     t0 = 1_700_000_000_000
     routes = synthetic(
@@ -283,7 +288,7 @@ def test_latest_falls_back_to_previous_chunk() -> None:
 # Errors and retries
 # --------------------------------------------------------------------------- #
 def test_404_means_no_data() -> None:
-    """SMARD answers 404 for a combination it does not serve."""
+    """This function checks that SMARD's 404 for a combination it does not serve is an error."""
     with pytest.raises(
         SMARDError, match="no data for the index of filter 4068, AT, week"
     ):
@@ -300,14 +305,14 @@ def test_404_means_no_data() -> None:
     ],
 )
 def test_bad_index_answers(reply: FakeResponse, match: str) -> None:
-    """Errors and answers of the wrong shape raise SMARDError."""
+    """This function checks that errors and answers of the wrong shape raise SMARDError."""
     session = FakeSession({"chart_data/4068/DE/index_hour.json": reply})
     with pytest.raises(SMARDError, match=match):
         make_client(session).index(4068)
 
 
 def test_chunk_without_series() -> None:
-    """A chunk without a series list raises SMARDError."""
+    """This function checks that a chunk without a series list raises SMARDError."""
     routes = synthetic(4068, "DE", {5: []})
     routes["chart_data/4068/DE/4068_DE_hour_5.json"] = FakeResponse(
         200, {"meta_data": {}}
@@ -317,7 +322,7 @@ def test_chunk_without_series() -> None:
 
 
 def test_connection_error_keeps_its_type(sleeps: list[float]) -> None:
-    """A connection that keeps dropping is raised as the requests error."""
+    """This function checks that a connection that keeps dropping is raised as the requests error."""
     path = "chart_data/4068/DE/index_hour.json"
     session = FakeSession({path: [requests.ConnectionError("reset")] * 4})
     with pytest.raises(requests.ConnectionError, match="reset"):
@@ -327,7 +332,7 @@ def test_connection_error_keeps_its_type(sleeps: list[float]) -> None:
 
 
 def test_server_errors_are_retried(sleeps: list[float]) -> None:
-    """A 503 and a dropped connection are retried, then the answer is used."""
+    """This function checks that a 503 and a dropped connection are retried, then the answer is used."""
     path = "chart_data/4068/DE/index_hour.json"
     good = FakeResponse(200, {"timestamps": [1, 2]})
     session = FakeSession(
@@ -348,7 +353,7 @@ def test_server_errors_are_retried(sleeps: list[float]) -> None:
 # Table data
 # --------------------------------------------------------------------------- #
 def test_table_data() -> None:
-    """The recorded table chunk, chosen by start, by date or as the latest."""
+    """This function checks that the recorded table chunk is chosen by start, by date or as the latest."""
     session = FakeSession(table_routes())
     client = make_client(session)
     frame = client.table_data("Wind offshore")
@@ -367,7 +372,7 @@ def test_table_data() -> None:
 
 
 def test_table_data_versions_and_bad_answers() -> None:
-    """Several versions give several rows; a missing series list raises."""
+    """This function checks that several versions give several rows; a missing series list raises."""
     path = f"table_data/1225/DE/1225_DE_quarterhour_{TABLE_WEEK}.json"
     versions = {
         "series": [
@@ -404,7 +409,7 @@ def test_table_data_versions_and_bad_answers() -> None:
 # Files and incremental updates
 # --------------------------------------------------------------------------- #
 def test_writers(tmp_path: Path) -> None:
-    """CSV, Excel, Parquet and JSON are written."""
+    """This function checks that CSV, Excel, Parquet and JSON are written."""
     client = make_client(FakeSession())
     args = {"start": "2026-11-16", "end": "2026-11-16"}
     for name, method in (

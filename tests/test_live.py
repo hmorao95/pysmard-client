@@ -1,10 +1,10 @@
-"""Live smoke test against smard.de (opt in with ``-m live``)."""
+"""This module holds a live smoke test against smard.de (opt in with ``-m live``)."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import pytest
+import pytest  # For the live marker
 
-from pysmard import SMARD
+from pysmard import SMARD  # For the client under test
 
 
 # --------------------------------------------------------------------------- #
@@ -12,7 +12,7 @@ from pysmard import SMARD
 # --------------------------------------------------------------------------- #
 @pytest.mark.live
 def test_live_smoke() -> None:
-    """One small chunk of grid load from the real service (two requests)."""
+    """This function checks that one small chunk of grid load comes from the real service (two requests)."""
     frame = SMARD().get_data(410, "DE", "hour")
     assert not frame.empty
     assert set(frame["unit"]) == {"MWh"}

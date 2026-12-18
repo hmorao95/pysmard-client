@@ -1,16 +1,22 @@
-"""Tests for :mod:`pysmard.cli`; the network is faked."""
+"""This module tests :mod:`pysmard.cli`; the network is faked."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import sys
-from pathlib import Path
-from typing import Any
+import sys  # For faking the command-line arguments
+from pathlib import Path  # For the temporary output path
+from typing import Any  # For the CLI result type
 
-import fire
-import pytest
+import fire  # For running the CLI class through Fire
+import pytest  # For fixtures, monkeypatching and raises checks
 
-from fakes import TABLE_WEEK, FakeResponse, FakeSession, make_client, table_routes
-from pysmard import cli
+from fakes import (
+    TABLE_WEEK,  # For the recorded table week
+    FakeResponse,  # For a fake gap answer
+    FakeSession,  # For the fake session
+    make_client,  # For the fake-backed client
+    table_routes,  # For the table routes
+)
+from pysmard import cli  # For the CLI module under test
 
 
 # --------------------------------------------------------------------------- #
@@ -18,7 +24,7 @@ from pysmard import cli
 # --------------------------------------------------------------------------- #
 @pytest.fixture
 def cli_session(monkeypatch: pytest.MonkeyPatch) -> FakeSession:
-    """Make every CLI client use one fake session."""
+    """This function makes every CLI client use one fake session."""
     # The recorded index lists a week between the two recorded chunks.
     gap = "chart_data/4068/DE/4068_DE_hour_1795388400000.json"
     session = FakeSession({**table_routes(), gap: FakeResponse(200, {"series": []})})
@@ -27,14 +33,14 @@ def cli_session(monkeypatch: pytest.MonkeyPatch) -> FakeSession:
 
 
 def _cli(*args: str) -> Any:
-    """Run a CLI command through fire."""
+    """This function runs a CLI command through fire."""
     return fire.Fire(cli._Cli, command=list(args))
 
 
 def test_cli_commands(
     cli_session: FakeSession, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Every subcommand works on the fake service."""
+    """This function checks that every subcommand works on the fake service."""
     monkeypatch.chdir(tmp_path)
     text = _cli("data", "4068", "--start", "2026-11-16", "--end", "2026-11-16")
     assert "Photovoltaics" in text
@@ -67,7 +73,7 @@ def test_main_exits_1_on_expected_errors(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """An expected error prints one line and exits with code 1."""
+    """This function checks that an expected error prints one line and exits with code 1."""
     monkeypatch.setattr(sys, "argv", ["smard", "data", "nonsense filter"])
     with pytest.raises(SystemExit) as info:
         cli.cli()
