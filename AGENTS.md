@@ -43,7 +43,7 @@ Layout:
   `.github/workflows/docs.yml`, not deployed.
 
 Shared plumbing comes from [`wrapkit`](https://github.com/hmorao95/wrapkit),
-from PyPI (`wrapkit>=0.8,<0.9` in `pyproject.toml`): the client base class
+from PyPI (`wrapkit>=0.9,<0.10` in `pyproject.toml`): the client base class
 (`wrapkit.client.BaseClient`, with `RateLimit`, the throttle and the
 retries), the package logger, CLI logging and `run()`, the tidy and polars
 helpers, the incremental-update helpers and `write_frame`. Fix shared bugs
