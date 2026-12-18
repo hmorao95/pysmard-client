@@ -1,16 +1,16 @@
-"""Tests for the package interface: exports and versions."""
+"""This module tests the package interface: exports and versions."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-from pathlib import Path
+from pathlib import Path  # For the repository root
 
-import pysmard
-from pysmard import cli, client
-from pysmard.filters import filters as filters_function
+import pysmard  # For the package's version and exports
+from pysmard import cli, client  # For the CLI and client modules
+from pysmard.filters import filters as filters_function  # For the identity check
 
 
 def test_version_matches_citation() -> None:
-    """pyproject.toml, CITATION.cff, the README and ``__version__`` agree."""
+    """This function checks that pyproject.toml, CITATION.cff, the README and ``__version__`` agree."""
     root = Path(__file__).resolve().parents[1]
     pyproject = (root / "pyproject.toml").read_text("utf-8")
     citation = (root / "CITATION.cff").read_text("utf-8")
@@ -22,7 +22,7 @@ def test_version_matches_citation() -> None:
 
 
 def test_exports() -> None:
-    """The package exports the same names as before the move to modules."""
+    """This function checks that the package exports the same names as before the move to modules."""
     assert sorted(pysmard.__all__) == [
         "BASE_URL",
         "FILTERS",
@@ -42,10 +42,10 @@ def test_exports() -> None:
 
 
 def test_filters_is_the_function() -> None:
-    """``pysmard.filters`` is the table function, as before, not the module."""
+    """This function checks that ``pysmard.filters`` is the table function, as before, not the module."""
     assert pysmard.filters is filters_function
 
 
 def test_reexports() -> None:
-    """The package re-exports the client."""
+    """This function checks that the package re-exports the client."""
     assert pysmard.SMARD is client.SMARD

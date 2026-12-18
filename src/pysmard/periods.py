@@ -1,12 +1,12 @@
-"""Date bounds in Europe/Berlin time, millisecond timestamps and the chunks that cover a date range. No HTTP."""
+"""This module handles date bounds in Europe/Berlin time, millisecond timestamps and the chunks that cover a date range. No HTTP."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import datetime as dt  # Dates passed as start/end, and the current time.
-import re  # Splits filter lists and reads date-only bounds.
-from typing import cast
+import datetime as dt  # For dates passed as start/end
+import re  # For reading date-only bounds
+from typing import cast  # For the timestamp argument cast
 
-import pandas as pd  # The tabular data type returned throughout.
+import pandas as pd  # For the bounds and timestamps
 
 #: The time zone of SMARD's charts (and of its day, week, month and year).
 TIMEZONE = "Europe/Berlin"
@@ -20,7 +20,7 @@ _DAY_ONLY = re.compile(r"^\d{4}-\d{1,2}-\d{1,2}$")
 
 def _bound(value: object, *, end: bool) -> pd.Timestamp:
     """
-    Read a start or end into a UTC timestamp.
+    This function reads a start or end into a UTC timestamp.
 
     A time without a zone is read as Europe/Berlin time, SMARD's own. An end
     given as a year, month or day only (``2026``, ``2026-11``,
@@ -66,7 +66,7 @@ def _bound(value: object, *, end: bool) -> pd.Timestamp:
 
 def _ms(stamp: pd.Timestamp) -> int:
     """
-    Turn a timestamp into SMARD's milliseconds since 1970 (UTC).
+    This function turns a timestamp into SMARD's milliseconds since 1970 (UTC).
 
     Args:
         stamp (pd.Timestamp): A zone-aware timestamp.
@@ -79,7 +79,7 @@ def _ms(stamp: pd.Timestamp) -> int:
 
 def _chunks_for(index: list[int], start: int | None, end: int | None) -> list[int]:
     """
-    Pick the chunks that cover a range.
+    This function picks the chunks that cover a range.
 
     Chunk ``i`` covers ``[index[i], index[i + 1])``, the last one everything
     from its start on.

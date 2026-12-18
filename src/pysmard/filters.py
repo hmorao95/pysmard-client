@@ -1,5 +1,5 @@
 """
-The SMARD filter ids: what each series is, in English and German, and its unit.
+This module lists the SMARD filter ids: what each series is, in English and German, and its unit.
 
 The table (:data:`FILTERS`) and its lookups by id or name (:func:`find_filters`,
 :func:`filter_id`, :func:`filters`). No HTTP.
@@ -22,15 +22,15 @@ disagree the service wins:
 Any other integer id can still be fetched: it simply has no name and no unit.
 """
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import re  # Splits filter lists and reads date-only bounds.
-import unicodedata  # Folds accents (Österreich ~ Osterreich) for lookups.
-from collections.abc import Iterable  # Tells one filter from several.
+import re  # For splitting filter lists
+import unicodedata  # For folding accents (Österreich ~ Osterreich) in lookups
+from collections.abc import Iterable  # For telling one filter from several
 
-import pandas as pd  # The tabular data type returned throughout.
+import pandas as pd  # For the filter table frame
 
-from pysmard.models import Filter
+from pysmard.models import Filter  # For the filter record
 
 __all__ = ["FILTERS", "Filter", "filter_id", "filters", "find_filters"]
 
@@ -42,7 +42,7 @@ _EUR_MWH = "EUR/MWh"
 
 def _f(id_: int, name: str, name_de: str, category: str) -> Filter:
     """
-    Build a table entry, with the unit its category implies.
+    This function builds a table entry, with the unit its category implies.
 
     Args:
         id_ (int): Filter id.
@@ -160,7 +160,7 @@ FILTERS: dict[int, Filter] = {
 
 def fold(text: str) -> str:
     """
-    Fold text for name lookups: lower case, accents and ``ß`` spelled plainly.
+    This function folds text for name lookups: lower case, accents and ``ß`` spelled plainly.
 
     Args:
         text (str): A name or a query.
@@ -186,7 +186,7 @@ _CATEGORIES = (
 
 def find_filters(query: str = "", category: str | None = None) -> list[Filter]:
     """
-    Look filters up by part of their English or German name, or by id.
+    This function looks filters up by part of their English or German name, or by id.
 
     Matching ignores case and accents (``osterreich`` finds ``Österreich``).
 
@@ -216,7 +216,7 @@ def find_filters(query: str = "", category: str | None = None) -> list[Filter]:
 
 def filter_id(name: object) -> int:
     """
-    Return the id of a filter given by id, or by English or German name.
+    This function returns the id of a filter given by id, or by English or German name.
 
     A name matches exactly (ignoring case and accents) or, failing that, as
     the only filter whose name contains it.
@@ -257,7 +257,7 @@ def filter_id(name: object) -> int:
 
 def filters(category: str | None = None, query: str = "") -> pd.DataFrame:
     """
-    Return the filter table, optionally one category or a name search only.
+    This function returns the filter table, optionally one category or a name search only.
 
     Args:
         category (str | None): Keep one category only (see
@@ -289,7 +289,7 @@ def filters(category: str | None = None, query: str = "") -> pd.DataFrame:
 
 def _filter_ids(values: object) -> list[int]:
     """
-    Parse filters: one id or name, a ``,``/``;``-separated string, or a list.
+    This function parses filters: one id or name, a ``,``/``;``-separated string, or a list.
 
     Duplicates are dropped, keeping the first.
 

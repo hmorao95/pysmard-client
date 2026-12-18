@@ -1,8 +1,8 @@
-"""The typed record of one SMARD series (:class:`Filter`)."""
+"""This module defines the typed record of one SMARD series (:class:`Filter`)."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass  # For the immutable Filter record
 
 __all__ = ["Filter"]
 
@@ -10,7 +10,7 @@ __all__ = ["Filter"]
 @dataclass(frozen=True)
 class Filter:
     """
-    One SMARD series (a "filter" in SMARD's URLs).
+    This class is one SMARD series (a "filter" in SMARD's URLs).
 
     Attributes:
         id (int): The filter id used in the URLs.
@@ -30,7 +30,7 @@ class Filter:
     @property
     def is_price(self) -> bool:
         """
-        Tell whether the series is a wholesale (day-ahead) price.
+        This method tells whether the series is a wholesale (day-ahead) price.
 
         Returns:
             bool: ``True`` for the ``price`` category.

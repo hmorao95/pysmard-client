@@ -1,5 +1,5 @@
 """
-Public package interface for :mod:`pysmard`.
+This module is the public package interface for :mod:`pysmard`.
 
 This package wraps SMARD, the electricity market data platform of the
 Bundesnetzagentur: generation by source, consumption, forecasts and
@@ -27,15 +27,23 @@ Exports:
     main: Entry point for the ``python-fire`` command-line interface.
 """
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-from pysmard.cli import main
-from pysmard.client import BASE_URL, SMARD, SMARD_LIMIT
-from pysmard.exceptions import SMARDError
-from pysmard.filters import FILTERS, filter_id, filters, find_filters
-from pysmard.models import Filter
-from pysmard.periods import TIMEZONE
-from pysmard.selection import REGIONS, RESOLUTIONS
+from pysmard.cli import main  # For re-exporting the CLI entry point
+from pysmard.client import BASE_URL, SMARD, SMARD_LIMIT  # For re-exporting the client
+from pysmard.exceptions import SMARDError  # For re-exporting the error class
+from pysmard.filters import (
+    FILTERS,  # For re-exporting the filter table
+    filter_id,  # For re-exporting the id lookup
+    filters,  # For re-exporting the table function
+    find_filters,  # For re-exporting the name search
+)
+from pysmard.models import Filter  # For re-exporting the filter record
+from pysmard.periods import TIMEZONE  # For re-exporting the time zone
+from pysmard.selection import (
+    REGIONS,  # For re-exporting the region codes
+    RESOLUTIONS,  # For re-exporting the resolutions
+)
 
 #: The package version (kept equal to pyproject.toml and CITATION.cff).
 __version__ = "0.1.0"

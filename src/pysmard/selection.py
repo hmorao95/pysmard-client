@@ -1,6 +1,6 @@
-"""The regions and resolutions SMARD serves, and the checks of those arguments."""
+"""This module lists the regions and resolutions SMARD serves, and checks those arguments."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
 #: Resolutions SMARD serves, finest first.
 RESOLUTIONS = ("quarterhour", "hour", "day", "week", "month", "year")
@@ -26,7 +26,7 @@ REGIONS: dict[str, str] = {
 # --------------------------------------------------------------------------- #
 def _region(value: object) -> str:
     """
-    Check a region code, accepting any capitalisation.
+    This function checks a region code, accepting any capitalisation.
 
     Args:
         value (object): Such as ``"DE"``, ``"de-lu"`` or ``"tennet"``.
@@ -47,7 +47,7 @@ def _region(value: object) -> str:
 
 def _resolution(value: object) -> str:
     """
-    Check a resolution.
+    This function checks a resolution.
 
     Args:
         value (object): Such as ``"hour"``; ``"quarter-hour"`` and

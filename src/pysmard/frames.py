@@ -1,25 +1,25 @@
-"""SMARD's answers turned into frames: the typed long frame, its rows from chart and table chunks, the tidy shape. No HTTP."""
+"""This module turns SMARD's answers into frames: the typed long frame, its rows from chart and table chunks, the tidy shape. No HTTP."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any  # For type-only imports and loose JSON
 
-import pandas as pd  # The tabular data type returned throughout.
+import pandas as pd  # For the frames built
 
 # Shared plumbing of the wrappers (logging, throttle, retries, CLI, frames).
-from wrapkit.frames import as_polars as _to_polars
-from wrapkit.frames import empty_tidy, tidy_frame
+from wrapkit.frames import as_polars as _to_polars  # For the polars conversion
+from wrapkit.frames import empty_tidy, tidy_frame  # For the tidy shape
 
-from pysmard.exceptions import SMARDError
-from pysmard.filters import FILTERS
-from pysmard.periods import TIMEZONE
+from pysmard.exceptions import SMARDError  # For a chunk without series
+from pysmard.filters import FILTERS  # For the filter names and units
+from pysmard.periods import TIMEZONE  # For the local dates
 
 if TYPE_CHECKING:
     # Imported only for type checking; these names are used purely in annotations.
-    from collections.abc import Mapping
+    from collections.abc import Mapping  # For answer mappings in annotations
 
     # polars is an optional extra, imported lazily at runtime (as_polars).
-    import polars as pl
+    import polars as pl  # For the polars return type
 
 # A chart value is a pair: [milliseconds, value or null].
 _PAIR = 2
@@ -46,7 +46,7 @@ _KEYS = ["filter", "region", "resolution", "date"]
 # --------------------------------------------------------------------------- #
 def _empty() -> pd.DataFrame:
     """
-    Return an empty long frame with the right columns and dtypes.
+    This function returns an empty long frame with the right columns and dtypes.
 
     Returns:
         pd.DataFrame: No rows.
@@ -56,7 +56,7 @@ def _empty() -> pd.DataFrame:
 
 def _typed(frame: pd.DataFrame) -> pd.DataFrame:
     """
-    Give a long frame its dtypes and row order.
+    This function gives a long frame its dtypes and row order.
 
     Args:
         frame (pd.DataFrame): Rows with a ``ms`` column or a ``date`` column
@@ -85,7 +85,7 @@ def _typed(frame: pd.DataFrame) -> pd.DataFrame:
 
 def _meta(fid: int) -> tuple[str | None, str | None]:
     """
-    Return the English name and unit of a filter id.
+    This function returns the English name and unit of a filter id.
 
     Args:
         fid (int): The id.
@@ -102,7 +102,7 @@ def _series_rows(
     payload: Mapping[str, Any], fid: int, region: str, resolution: str
 ) -> list[dict[str, Any]]:
     """
-    Turn one chart chunk into rows.
+    This function turns one chart chunk into rows.
 
     Args:
         payload (Mapping[str, Any]): The decoded chunk.
@@ -141,7 +141,7 @@ def _series_rows(
 
 def _table_rows(blocks: list[Any], fid: int, region: str) -> list[dict[str, Any]]:
     """
-    Turn the ``series`` of a quarter-hour table chunk into rows.
+    This function turns the ``series`` of a quarter-hour table chunk into rows.
 
     Args:
         blocks (list[Any]): The chunk's ``series`` list.
@@ -175,7 +175,7 @@ def _table_rows(blocks: list[Any], fid: int, region: str) -> list[dict[str, Any]
 
 def _to_tidy(frame: pd.DataFrame) -> pd.DataFrame:
     """
-    Put a long frame into the tidy shape shared with the sibling wrappers.
+    This function puts a long frame into the tidy shape shared with the sibling wrappers.
 
     wrapkit's ``tidy_frame`` wants naive dates, so the UTC dates are made
     naive for it and get their zone back afterwards.
@@ -200,7 +200,7 @@ def _finish(
     frame: pd.DataFrame, *, tidy: bool, as_polars: bool
 ) -> pd.DataFrame | pl.DataFrame:
     """
-    Apply the output options.
+    This function applies the output options.
 
     Args:
         frame (pd.DataFrame): From :func:`_typed`.
