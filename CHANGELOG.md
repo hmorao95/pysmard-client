@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ### Changed
 
+- Require wrapkit 0.11 (`wrapkit>=0.11,<0.12`). Every answer the client receives is now recorded with its time and hashes, the client can record and replay snapshots, and files written through `wrapkit.io.write_frame` are now the same bytes on every run and OS (CSV with `\n` line endings).
+  The test double `FakeResponse` now carries a `content` body: wrapkit records an answer only when it has one, and logs a DEBUG line when it has none, which broke `test_only_the_answer_is_logged`.
 - Every import carries a comment on what the module uses it for, and every
   docstring summary starts with "This module", "This class", "This method" or
   "This function".

@@ -43,6 +43,7 @@ class FakeResponse:
         self.payload = payload
         self.headers = headers or {}
         self.text = payload if isinstance(payload, str) else json.dumps(payload)
+        self.content = self.text.encode()  # a body, so wrapkit records the answer
 
     def json(self) -> Any:
         """This method decodes the body."""
