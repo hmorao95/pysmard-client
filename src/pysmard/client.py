@@ -67,7 +67,11 @@ import pandas as pd  # For the data frames returned
 # Shared plumbing of the wrappers (the client base, logging, CLI, frames).
 from wrapkit.client import BaseClient  # For the shared HTTP client base
 from wrapkit.http import RateLimit  # For the request limit
-from wrapkit.incremental import read_existing, select_new, upsert  # For the CSV upsert
+from wrapkit.incremental import (
+    read_existing,  # For reading a stored extract back
+    select_new,  # For the new and revised rows
+    update_frame,  # For the CSV update
+)
 from wrapkit.io import write_frame  # For writing datasets to files
 from wrapkit.log import package_logger  # For the package's logger
 
@@ -857,8 +861,11 @@ class SMARD(BaseClient):
         the last stored date of the series that lags most (SMARD revises
         recent values as better data arrive), so a weekly run of hourly data
         is one or two chunk requests per series. New rows are appended,
-        changed values overwrite stale ones, and stored history is kept. Use
-        the same filters and options on every run.
+        changed values overwrite stale ones, and stored history is kept. The
+        update is wrapkit's ``update_frame``: the file is sorted by the key
+        and has the same bytes on every run. Use the same filters and options
+        (``tidy`` included) on every run: a file with other columns raises
+        ``wrapkit.incremental.SchemaChangeError``.
 
         Args:
             path (str | Path): CSV to create or update in place.
@@ -877,28 +884,33 @@ class SMARD(BaseClient):
         if options.get("start") is None and (last := _last_date(path)) is not None:
             options["start"] = last - pd.Timedelta(days=max(0, int(lookback_days)))
         fresh = self._pandas(filter, options)
-        keys = list(_KEYS)
-        prior = read_existing(path, fresh, ["value"])
-        if prior.empty:
-            if fresh.empty:
+        if fresh.empty:
+            # Nothing fetched adds nothing: leave the file as it is (and do
+            # not create a header-only file on a first run).
+            if read_existing(path, fresh, ["value"]).empty:
                 _log.info("No data fetched; %s not written", path)
-                return fresh
-            write_frame(fresh, path, "csv")
-            _log.info("Created %s with %d rows", path, len(fresh))
+            else:
+                _log.info("%s is already up to date", path)
             return fresh
-        delta = select_new(fresh, prior, keys, ["value"])
-        if delta.empty:
-            _log.info("%s is already up to date", path)
-            return delta
-        dates = ("date", "date_local") if "date_local" in fresh.columns else ("date",)
-        combined = upsert(
-            prior, fresh, keys, keys, date_cols=dates, numeric_cols=["filter"]
-        )
-        write_frame(combined, path, "csv")
-        _log.info(
-            "Upserted %d new/revised rows into %s (%d rows total)",
-            len(delta),
+        dates = ["date", "date_local"] if "date_local" in fresh.columns else ["date"]
+        result = update_frame(
             path,
-            len(combined),
+            fresh,
+            _KEYS,
+            value_cols=["value"],
+            number_cols=["value"],
+            date_cols=dates,
+            numeric_cols=["filter"],
         )
-        return delta
+        if result.created:
+            _log.info("Created %s with %d rows", path, result.rows)
+        elif not result.written:
+            _log.info("%s is already up to date", path)
+        else:
+            _log.info(
+                "Upserted %d new/revised rows into %s (%d rows total)",
+                len(result.changes),
+                path,
+                result.rows,
+            )
+        return result.changes
