@@ -2,11 +2,11 @@
 *This project is independent and not affiliated with or endorsed by the Bundesnetzagentur.*
 *It was built to make research data extraction from SMARD less burdensome and more reproducible: every request is rate-limited and logged.*
 
-[![Tests](https://github.com/hmorao95/pysmard-client/actions/workflows/ci.yml/badge.svg)](https://github.com/hmorao95/pysmard-client/actions/workflows/ci.yml)
+[![CI](https://github.com/hmorao95/pysmard-client/actions/workflows/ci.yml/badge.svg)](https://github.com/hmorao95/pysmard-client/actions/workflows/ci.yml)
 [![Docs](https://github.com/hmorao95/pysmard-client/actions/workflows/docs.yml/badge.svg)](https://github.com/hmorao95/pysmard-client/actions/workflows/docs.yml)
 [![PyPI](https://img.shields.io/pypi/v/pysmard-client.svg)](https://pypi.org/project/pysmard-client/)
-[![Downloads](https://static.pepy.tech/badge/pysmard-client/month)](https://pepy.tech/projects/pysmard-client)
 [![GitHub release](https://img.shields.io/github/v/release/hmorao95/pysmard-client)](https://github.com/hmorao95/pysmard-client/releases)
+[![Downloads](https://static.pepy.tech/badge/pysmard-client/month)](https://pepy.tech/projects/pysmard-client)
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
@@ -46,12 +46,23 @@ numeric "filter" ids. This wrapper handles that for you:
 No key is needed. Install from PyPI (Python 3.12 or newer):
 
 ```bash
-uv add pysmard-client               # in a uv project
-pip install pysmard-client          # or with pip
-uv add "pysmard-client[polars]"     # with polars output
+pip install pysmard-client      # or: uv add pysmard-client
 ```
 
-Then, in a uv project (after `pip install`, drop the `uv run`):
+For polars output, install the optional extra:
+`pip install "pysmard-client[polars]"` (or `uv add "pysmard-client[polars]"`).
+The import name is `pysmard` and the console script `smard`.
+
+To work on the code instead, you need [git](https://git-scm.com/downloads) and
+[uv](https://docs.astral.sh/uv/):
+
+```bash
+git clone https://github.com/hmorao95/pysmard-client.git
+cd pysmard-client
+uv sync
+```
+
+Then, in a uv project or a clone (after `pip install`, drop the `uv run`):
 
 ```bash
 # Photovoltaic and onshore wind generation in Germany, one week, hourly
@@ -312,6 +323,22 @@ docs/                  Sphinx site.
 
 <!-- docs-layout-end -->
 
+## Documentation
+
+A Sphinx documentation site lives under `docs/`: installation, a usage guide,
+the layout, the API reference generated from the docstrings and the
+changelog. CI builds it on every push and pull request
+([Docs workflow](https://github.com/hmorao95/pysmard-client/actions/workflows/docs.yml),
+warnings are errors) and publishes it to
+<https://hmorao95.github.io/pysmard-client/> from `main`. To build it locally:
+
+```bash
+uv sync --group docs
+uv run sphinx-build -W --keep-going -b html docs docs/_build/html
+```
+
+then open `docs/_build/html/index.html`.
+
 ## Development
 
 ```bash
@@ -335,7 +362,7 @@ uv run --group docs sphinx-build -W --keep-going -b html docs docs/_build/html
 
 In a clone, `uv sync` uses Python 3.12, set in `.python-version` (uv downloads
 it if needed). Python 3.12 is the minimum supported version; CI runs the
-checks on 3.12.
+checks on 3.12 and the tests on 3.12 and 3.13.
 
 ## Citation
 

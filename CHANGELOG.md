@@ -7,8 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-19
+
+The first release on PyPI (`pip install pysmard-client`).
+
 ### Changed
 
+- This is the first release on PyPI, as `pysmard-client`. A published GitHub
+  release now publishes to PyPI (`publish.yml`, with no manual trigger); the
+  docs deploy to GitHub Pages (<https://hmorao95.github.io/pysmard-client/>)
+  from `main` instead of only being built; CI runs the tests on Python 3.12
+  and 3.13. The README installs from PyPI.
 - Require wrapkit 0.11 (`wrapkit>=0.11,<0.12`). Every answer the client receives is now recorded with its time and hashes, the client can record and replay snapshots, and files written through `wrapkit.io.write_frame` are now the same bytes on every run and OS (CSV with `\n` line endings).
   The test double `FakeResponse` now carries a `content` body: wrapkit records an answer only when it has one, and logs a DEBUG line when it has none, which broke `test_only_the_answer_is_logged`.
 - Every import carries a comment on what the module uses it for, and every
@@ -42,6 +51,18 @@ and this project adheres to [Semantic Versioning](https://semver.org).
   targets `pysmard.cli:cli`, and the package defines `__version__`. Public
   imports from `pysmard` are unchanged (`pysmard.main` is the same function
   as `pysmard.cli.cli`).
+- Require wrapkit 0.6 (`wrapkit>=0.6,<0.7`), whose `write_frame`
+  refuses Excel output to a `.xls` name instead of writing an `.xlsx`
+  workbook under it.
+- Development: the pre-commit hooks are pinned to commit SHAs and now also
+  validate `pyproject.toml`, check that `uv.lock` is current and lint the
+  workflows (zizmor, actionlint, check-github-workflows). The repository
+  gained a pull request template and an `.editorconfig`.
+- Renamed to `pysmard-client` (was `smard-api`): the PyPI distribution and the repository (and the console command, where it carried the old name). The import package is unchanged.
+- wrapkit now comes from PyPI (`wrapkit>=0.4,<0.5`).
+- Python 3.12 is the minimum supported version (3.10 reached end of life in
+  October 2026).
+- Lock refreshed; soupsieve 4.x (security fixes).
 
 ### Added
 
@@ -70,22 +91,6 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 - The `smard` command-line interface: `data`, `latest`, `filters`, `index`,
   `table`, `update-csv`.
 
-### Changed
-
-- Require wrapkit 0.6 (`wrapkit>=0.6,<0.7`), whose `write_frame`
-  refuses Excel output to a `.xls` name instead of writing an `.xlsx`
-  workbook under it.
-- Development: the pre-commit hooks are pinned to commit SHAs and now also
-  validate `pyproject.toml`, check that `uv.lock` is current and lint the
-  workflows (zizmor, actionlint, check-github-workflows). The repository
-  gained a pull request template and an `.editorconfig`.
-- Renamed to `pysmard-client` (was `smard-api`): the PyPI distribution and the repository (and the console command, where it carried the old name). The import package is unchanged.
-- Published to PyPI as `pysmard-client`; wrapkit now comes from PyPI
-  (`wrapkit>=0.4,<0.5`).
-- Python 3.12 is the minimum supported version (3.10 reached end of life in
-  October 2026).
-- Lock refreshed; soupsieve 4.x (security fixes).
-
 ### Security
 
 - Requires wrapkit 0.5 (was 0.4.0 or later), which carries wrapkit 0.4.1's
@@ -99,4 +104,5 @@ and this project adheres to [Semantic Versioning](https://semver.org).
   to the job that needs them. Dependabot waits seven days before proposing a
   new release.
 
-[Unreleased]: https://github.com/hmorao95/pysmard-client/commits/main
+[Unreleased]: https://github.com/hmorao95/pysmard-client/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/hmorao95/pysmard-client/releases/tag/v0.1.0

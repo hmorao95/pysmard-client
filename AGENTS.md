@@ -40,7 +40,8 @@ Layout:
   one `test_<module>.py` per module, plus `test_live.py`. No network.
 - `outputs/`: default destination for CLI extracts (contents gitignored).
 - `docs/`: Sphinx site (MyST pages, autodoc API reference), built by
-  `.github/workflows/docs.yml`, not deployed.
+  `.github/workflows/docs.yml` and deployed to GitHub Pages
+  (https://hmorao95.github.io/pysmard-client/) from `main`.
 
 Shared plumbing comes from [`wrapkit`](https://github.com/hmorao95/wrapkit),
 from PyPI (`wrapkit>=0.11,<0.12` in `pyproject.toml`): the client base class
@@ -93,8 +94,8 @@ there, release a version, then bump the requirement here.
 uv sync
 ```
 
-`.python-version` pins Python 3.12, the minimum supported version. CI runs on
-3.12 via `UV_PYTHON`.
+`.python-version` pins Python 3.12, the minimum supported version. CI runs the
+checks on 3.12 via `UV_PYTHON`, and the tests on 3.12 and 3.13.
 
 ## Quality gate (must pass before every commit)
 
@@ -202,11 +203,11 @@ redistributing is committed or shipped in the package.
 - Releasing (SemVer): move `[Unreleased]` items under a dated section, bump
   the version in `pyproject.toml`, `__version__` in `src/pysmard/__init__.py`,
   `CITATION.cff`, the README citation and `uv.lock`, then `git tag -a vX.Y.Z` and `gh release create vX.Y.Z`.
-- The package is published to PyPI as `pysmard-client`: publishing a GitHub release
-  runs `.github/workflows/publish.yml` (uv build + `uv publish` via PyPI
-  Trusted Publishing, no token; environment `pypi`), which first checks that
-  the tag, `pyproject.toml`, `CITATION.cff` and `__version__` agree. It can
-  also be run by hand (`workflow_dispatch`).
+- A published GitHub release publishes to PyPI as `pysmard-client`:
+  `.github/workflows/publish.yml` (uv build + `uv publish` via PyPI Trusted
+  Publishing, no token) runs on `release: published`, from the release tag, and
+  first checks that the tag, `pyproject`, `CITATION` and `__version__` versions
+  agree. It needs the `pypi` environment and the PyPI trusted publisher.
 - Workflow actions are pinned to commit SHAs (the version in a comment);
   Dependabot keeps the pins current, offering only releases at least seven
   days old.
