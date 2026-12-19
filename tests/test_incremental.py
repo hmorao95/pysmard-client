@@ -6,6 +6,7 @@ from pathlib import Path  # For the temporary CSV paths
 
 import pandas as pd  # For timestamps and reading back the CSV
 import pytest  # For parametrisation and raises checks
+from wrapkit.incremental import SchemaChangeError  # For the shape-change error
 
 from fakes import (
     FakeSession,  # For the fake session
@@ -57,6 +58,23 @@ def test_update_csv_edges(tmp_path: Path) -> None:
     blank = tmp_path / "blank.csv"
     blank.write_text("filter,date\n,\n", encoding="utf-8")
     assert incremental._last_date(blank) is None
+
+
+def test_update_csv_refuses_another_shape(tmp_path: Path) -> None:
+    """This function checks that switching to the tidy shape raises, and an empty fetch leaves the file."""
+    t0 = 1_700_000_000_000
+    path = tmp_path / "wind.csv"
+    start = pd.Timestamp(t0, unit="ms", tz="UTC")
+    client = make_client(FakeSession(_three(t0, 1, 2)))
+    client.update_csv(path, 4067, start=start)
+    written = path.read_bytes()
+    with pytest.raises(SchemaChangeError):
+        client.update_csv(path, 4067, start=start, tidy=True)
+    assert path.read_bytes() == written
+    # Nothing fetched leaves a stored file as it is.
+    empty = make_client(FakeSession(synthetic(4067, "DE", {5: []})))
+    assert empty.update_csv(path, 4067).empty
+    assert path.read_bytes() == written
 
 
 def test_new_observations_against_frame() -> None:

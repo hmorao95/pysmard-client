@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed
+
+- `update_csv` runs on wrapkit's shared update, `update_frame`, instead of
+  chaining `read_existing`, `select_new`, `upsert` and `write_frame` itself.
+  What it adds, keeps and returns is unchanged (the seven-day look-back, the
+  row key, a changed value as the only revision, nothing written when nothing
+  was fetched), but:
+  - the first run's file is sorted by the key like every later one (it used
+    to keep the fetch order);
+  - a stored file with other columns (the tidy shape against the default
+    one) raises `wrapkit.incremental.SchemaChangeError` instead of being
+    merged into a mixed file.
+
 ## [0.1.0] - 2026-12-19
 
 The first release on PyPI (`pip install pysmard-client`).
