@@ -194,7 +194,7 @@ class SMARD(BaseClient):
         Raises:
             RateLimitError: If ``requests_per_second`` is faster than
                 :data:`SMARD_LIMIT`.
-        """  # ruff: ignore[docstring-extraneous-exception] - raised by wrapkit's Throttle
+        """  # ruff: ignore[extraneous-docstring-exception] - raised by wrapkit's Throttle
         # BaseClient builds the throttle: SMARD_LIMIT, shared under _HOST.
         super().__init__(
             timeout=timeout,

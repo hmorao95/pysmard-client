@@ -105,8 +105,8 @@ class _Cli:
         resolution: str = "hour",
         start: str | None = None,
         end: str | None = None,
-        keep_missing: bool = False,  # ruff: ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument] - a Fire flag
-        tidy: bool = False,  # ruff: ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument] - a Fire flag
+        keep_missing: bool = False,  # ruff: ignore[boolean-annotated-positional-parameter, boolean-positional-parameter-default] - a Fire flag
+        tidy: bool = False,  # ruff: ignore[boolean-annotated-positional-parameter, boolean-positional-parameter-default] - a Fire flag
         out: str | None = None,
     ) -> str:
         """
@@ -141,7 +141,7 @@ class _Cli:
         filter: str,
         region: str = "DE",
         resolution: str = "hour",
-        tidy: bool = False,  # ruff: ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument] - a Fire flag
+        tidy: bool = False,  # ruff: ignore[boolean-annotated-positional-parameter, boolean-positional-parameter-default] - a Fire flag
         out: str | None = None,
     ) -> str:
         """
@@ -229,7 +229,7 @@ class _Cli:
         resolution: str = "hour",
         start: str | None = None,
         lookback_days: int = 7,
-        tidy: bool = False,  # ruff: ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument] - a Fire flag
+        tidy: bool = False,  # ruff: ignore[boolean-annotated-positional-parameter, boolean-positional-parameter-default] - a Fire flag
     ) -> str:
         """
         This method updates a CSV incrementally and reports the row count.
