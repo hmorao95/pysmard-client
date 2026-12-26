@@ -2,6 +2,7 @@
 
 from __future__ import annotations  # For postponed evaluation of annotations
 
+import contextlib  # For turning a parse error into one clear message
 import datetime as dt  # For dates passed as start/end
 import re  # For reading date-only bounds
 from typing import cast  # For the timestamp argument cast
@@ -13,9 +14,12 @@ TIMEZONE = "Europe/Berlin"
 
 # A bound given as a year, a month or a day only: an end then means the end
 # of that period.
-_YEAR_ONLY = re.compile(r"^\d{4}$")
-_MONTH_ONLY = re.compile(r"^\d{4}-\d{1,2}$")
-_DAY_ONLY = re.compile(r"^\d{4}-\d{1,2}-\d{1,2}$")
+_YEAR_ONLY = re.compile(r"\d{4}")
+_MONTH_ONLY = re.compile(r"\d{4}-\d{1,2}")
+_DAY_ONLY = re.compile(r"\d{4}-\d{1,2}-\d{1,2}|\d{8}")
+# A day with a time. pandas reads more spellings, but some of them wrongly:
+# 01.11.2026 as 11 January and 2026-Q2 as 1 April.
+_DAY_AND_TIME = re.compile(rf"(?:{_DAY_ONLY.pattern})[T ]\d.*")
 
 
 def _bound(value: object, *, end: bool) -> pd.Timestamp:
@@ -24,35 +28,45 @@ def _bound(value: object, *, end: bool) -> pd.Timestamp:
 
     A time without a zone is read as Europe/Berlin time, SMARD's own. An end
     given as a year, month or day only (``2026``, ``2026-11``,
-    ``2026-11-30``, or a ``datetime.date``) covers that whole period.
+    ``2026-11-30``, ``20261130``, or a ``datetime.date``) covers that whole
+    period; a datetime or timestamp is an instant. Text must start with the
+    year: any other order can be misread and is refused.
 
     Args:
-        value (object): A string, date, datetime or timestamp.
+        value (object): A string, date, datetime or timestamp; a number is
+            read like its digits (``2026`` is the year).
         end (bool): Whether this is the end of the range.
 
     Returns:
         pd.Timestamp: The bound in UTC (for an end, the last instant included).
 
     Raises:
-        ValueError: If the value is not a date.
+        ValueError: If the value is not a date, or its text can be misread.
     """
-    text = value.strip() if isinstance(value, str) else None
     whole: pd.DateOffset | None = None
-    if isinstance(value, dt.date) and not isinstance(value, dt.datetime):
-        whole = pd.DateOffset(days=1)
-    elif text is not None and _YEAR_ONLY.match(text):
-        whole, value = pd.DateOffset(years=1), f"{text}-01-01"
-    elif text is not None and _MONTH_ONLY.match(text):
-        whole, value = pd.DateOffset(months=1), f"{text}-01"
-    elif text is not None and _DAY_ONLY.match(text):
-        whole = pd.DateOffset(days=1)
-    try:
-        stamp = pd.Timestamp(cast("str", value))
-    except (ValueError, TypeError) as exc:
-        msg = f"Not a date: {value!r} (use for example 2026-11-30 or 2026-11-30T12:00)."
-        raise ValueError(msg) from exc
-    if pd.isna(stamp):
-        msg = f"Not a date: {value!r}."
+    read = value
+    if isinstance(value, dt.date):
+        if not isinstance(value, dt.datetime):
+            whole = pd.DateOffset(days=1)
+    else:
+        # Numbers too: pandas would take 2026 for nanoseconds since 1970.
+        text = str(value).strip().replace("/", "-")
+        if _YEAR_ONLY.fullmatch(text):
+            whole, read = pd.DateOffset(years=1), f"{text}-01-01"
+        elif _MONTH_ONLY.fullmatch(text):
+            whole, read = pd.DateOffset(months=1), f"{text}-01"
+        elif _DAY_ONLY.fullmatch(text):
+            whole, read = pd.DateOffset(days=1), text
+        else:
+            read = text if _DAY_AND_TIME.fullmatch(text) else None
+    stamp: pd.Timestamp | None = None
+    with contextlib.suppress(ValueError):
+        stamp = pd.Timestamp(cast("str", read))
+    if stamp is None or pd.isna(stamp):
+        msg = (
+            f"Not a date: {value!r}. Write a day as 2026-11-30, a month as 2026-11, "
+            "a year as 2026 and a time as 2026-11-30T12:00."
+        )
         raise ValueError(msg)
     if stamp.tzinfo is None:
         stamp = stamp.tz_localize(TIMEZONE, ambiguous=True, nonexistent="shift_forward")

@@ -85,3 +85,12 @@ def test_main_exits_1_on_expected_errors(
     with pytest.raises(SystemExit):
         cli.cli()
     assert "HTTP 404" in capsys.readouterr().err
+
+
+def test_cli_dates_without_dashes(cli_session: FakeSession, tmp_path: Path) -> None:
+    """This function checks that a day written YYYYMMDD covers the whole day, and an unclear one is refused."""
+    out = str(tmp_path / "pv.csv")
+    day = ("--start", "20261116", "--end", "20261116")
+    assert "Wrote 24 rows" in _cli("data", "4068", *day, "--out", out)
+    with pytest.raises(ValueError, match="Not a date"):
+        _cli("data", "4068", "--start", "16.11.2026", "--end", "16.11.2026")

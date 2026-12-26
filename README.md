@@ -130,12 +130,17 @@ in Europe/Berlin time, the zone SMARD's days, weeks, months and years follow
 (a daily value starts at local midnight, so its `date` is 22:00 or 23:00 UTC
 the day before). The tidy shape keeps only the UTC `date`.
 
-`start` and `end` take dates, datetimes or strings. A time without a zone is
-read as Europe/Berlin time. `end` is included, and an end given as a day,
-month or year alone covers all of it: `end="2026-11-30"` runs to 23:59 that
-day, `end="2026"` to the end of the year. Without `start`, only the chunk
-holding `end` is read (the latest chunk when `end` is missing too): the
-latest week of hourly data, the latest year of daily data.
+`start` and `end` take dates, datetimes or text: a day as `2026-11-30` or
+`20261130`, a month as `2026-11`, a year as `2026` (a number works too), a time
+as `2026-11-30T12:00`. Any other spelling, such as `30.11.2026`, `01/11/2026`
+or `2026-Q2`, raises `ValueError`. A time without a zone is read as
+Europe/Berlin time. `end` is included, and an end given as a day, month or year
+alone covers all of it: `end="2026-11-30"` runs to 23:59 that day, `end="2026"`
+to the end of the year. A `datetime` or a pandas `Timestamp` is an instant, so
+midnight ends the range at midnight; pass a `date` or text for the whole day.
+Without `start`, only the chunk holding `end` is read (the latest chunk when
+`end` is missing too): the latest week of hourly data, the latest year of daily
+data.
 
 The latest chunk runs into the future with `null` values. Rows without a
 value are dropped; `keep_missing=True` keeps them (with a missing `value`).

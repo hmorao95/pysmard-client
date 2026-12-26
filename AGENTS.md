@@ -77,7 +77,8 @@ there, release a version, then bump the requirement here.
   the spec. Re-check before changing an entry.
 - Dates: `date` is UTC (unique across DST), `date_local` Europe/Berlin. A
   naive `start`/`end` is Berlin time; a date-only `end` covers that whole
-  day, month or year.
+  day, month or year. Text must be ISO 8601 or `YYYYMMDD` (`_bound`): pandas
+  would read `01.11.2026` as 11 January.
 
 ## Data and licensing
 

@@ -524,9 +524,11 @@ class SMARD(BaseClient):
             region (str): Region code (see :data:`REGIONS`).
             resolution (str): ``quarterhour``, ``hour`` (default), ``day``,
                 ``week``, ``month`` or ``year``.
-            start (object): First instant: a date, datetime or string; a time
-                without a zone is Europe/Berlin time. ``None``: only the chunk
-                holding ``end`` (the latest chunk without ``end``).
+            start (object): First instant: a date, a datetime, or text such as
+                ``"2026-11-30"``, ``"20261130"``, ``"2026-11"``, ``"2026"`` or
+                ``"2026-11-30T12:00"``; a time without a zone is Europe/Berlin
+                time. ``None``: only the chunk holding ``end`` (the latest
+                chunk without ``end``).
             end (object): Last instant, included; a year, month or day alone
                 covers all of it (``"2026-11-30"`` runs to 23:59 that day).
                 ``None`` for everything published.

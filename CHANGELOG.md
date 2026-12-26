@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Fixed
+
+- A `start` or `end` in another spelling than `2026-11-30` was misread without
+  a message, since 0.1.0. An end written `20261130`, `2026/11/30` or
+  `30.11.2026` lost the last 23 hours of that day, `2026/11` and `2026-Q2` kept
+  a single hour, and `01.11.2026` or `01/11/2026` was read as 11 January. Now
+  `20261130`, `2026/11/30` and `2026/11` cover the whole day or month, and
+  every spelling that is not year, month, day raises `ValueError` with the ones
+  to use. **Fetch again** the extracts made with such dates.
+
+  A year given as a number (`end=2025`) returned no rows, and `start=2025` every
+  row since the series began; both now mean the year, as the text does.
+
+  **Behaviour change:** words such as `1 June 2026` or `today`, which worked as a
+  start, are refused too.
+
 ### Changed
 
 - `update_csv` runs on wrapkit's shared update, `update_frame`, instead of
