@@ -9,6 +9,27 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
+- A filter, region or resolution added to an existing file with `update_csv` got
+  only the last seven days, without a message, and later runs never filled the
+  gap. It is now fetched from the first date in the file. 0.1.0 has the fault,
+  and a later run cannot tell such a gap from a series that begins late. **If you
+  added a series to a file**, run `update_csv` once in Python for that series
+  with the file's first date as `start` (`update_csv(path, 4067,
+  start="2026-01-01")`), or delete the file and run the command again.
+  `update-csv` ignores `--start` once the file exists.
+- `update_csv(..., keep_missing=True)` on daily data stopped filling the file
+  until 24 December. SMARD pads the daily file of the running year with empty
+  values to 31 December; these rows are stored, and the next update began seven
+  days before the last of them. It now begins before the last stored value.
+  Hourly and quarter-hour files lost no hour, but most values of the week before
+  were not compared again, so revisions of them can be missing. 0.1.0 has the
+  fault; weekly and monthly files are not affected, nor is a file kept
+  without `keep_missing`. **To repair a file**, run `update_csv` once with the
+  first day that has no value as `start`; for the revisions of hourly data, with
+  the first day in doubt.
+- `update_csv` counted the look-back of a file that holds only forecasts from
+  their last date, which lies ahead of today, so it compared fewer past days than
+  `lookback_days` says. It now counts from today.
 - A `start` or `end` in another spelling than `2026-11-30` was misread without
   a message, since 0.1.0. An end written `20261130`, `2026/11/30` or
   `30.11.2026` lost the last 23 hours of that day, `2026/11` and `2026-Q2` kept

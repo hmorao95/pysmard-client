@@ -2,7 +2,10 @@
 
 from __future__ import annotations  # For postponed evaluation of annotations
 
+import logging  # For the level of the captured log
+from collections import Counter  # For counting the stored values
 from pathlib import Path  # For the temporary CSV paths
+from typing import Any  # For the option types
 
 import pandas as pd  # For timestamps and reading back the CSV
 import pytest  # For parametrisation and raises checks
@@ -15,7 +18,7 @@ from fakes import (
     make_client,  # For the fake-backed client
     synthetic,  # For synthetic series routes
 )
-from pysmard import incremental  # For the last-date helper
+from pysmard import incremental  # For the stored-dates helper
 
 
 def _three(t0: int, *values: float) -> dict[str, Reply]:
@@ -57,7 +60,7 @@ def test_update_csv_edges(tmp_path: Path) -> None:
         empty.update_csv(foreign, 4067)
     blank = tmp_path / "blank.csv"
     blank.write_text("filter,date\n,\n", encoding="utf-8")
-    assert incremental._last_date(blank) is None
+    assert incremental._spans(blank).empty
 
 
 def test_update_csv_refuses_another_shape(tmp_path: Path) -> None:
@@ -84,3 +87,143 @@ def test_new_observations_against_frame() -> None:
     prior = client.get_data(4067)
     assert client.new_observations(prior, 4067).empty
     assert len(client.new_observations(prior.iloc[:1], 4067)) == 1
+
+
+# --------------------------------------------------------------------------- #
+# Where an update resumes
+# --------------------------------------------------------------------------- #
+_YEAR = pd.date_range("2025-01-01", "2025-12-31", tz="Europe/Berlin")
+
+
+def _ms(stamp: pd.Timestamp) -> int:
+    """This function turns a timestamp into SMARD's milliseconds."""
+    return stamp.value // 1_000_000
+
+
+def _padded(days: int) -> dict[str, Reply]:
+    """This function builds a daily series with values for the first days of 2025 and null to 31 December, as SMARD pads it."""
+    series = [[_ms(d), i + 1.0 if i < days else None] for i, d in enumerate(_YEAR)]
+    return synthetic(1223, "DE", {_ms(_YEAR[0]): series}, "day")
+
+
+def _weeks(
+    fid: int, region: str = "DE", resolution: str = "hour", weeks: int = 6
+) -> dict[str, Reply]:
+    """This function builds a series of weekly chunks from Monday 6 October 2025, with one value a day."""
+    first = pd.Timestamp("2025-10-06", tz="Europe/Berlin")
+    chunks = {}
+    for week in range(weeks):
+        days = [first + pd.DateOffset(days=7 * week + d) for d in range(7)]
+        chunks[_ms(days[0])] = [[_ms(d), float(fid + d.day)] for d in days]
+    return synthetic(fid, region, chunks, resolution)
+
+
+def _held(path: Path) -> dict[tuple[int, str, str], int]:
+    """This function counts the stored values of each series of a CSV."""
+    stored = pd.read_csv(path).dropna(subset=["value"])
+    keys = zip(stored["filter"], stored["region"], stored["resolution"], strict=True)
+    return dict(Counter(keys))
+
+
+@pytest.mark.parametrize("tidy", [False, True])
+def test_update_fills_days_stored_without_a_value(
+    tmp_path: Path, *, tidy: bool
+) -> None:
+    """This function checks that days kept without a value are asked for again until they have one."""
+    path = tmp_path / "lignite.csv"
+
+    def run(days: int, **start: Any) -> int:
+        client = make_client(FakeSession(_padded(days)))
+        client.update_csv(
+            path, 1223, resolution="day", keep_missing=True, tidy=tidy, **start
+        )
+        stored = pd.read_csv(path)
+        assert len(stored) == len(_YEAR)
+        return int(stored["value"].count())
+
+    assert run(61, start="2025") == 61
+    assert [run(days) for days in (68, 180, 365)] == [68, 180, 365]
+
+
+def test_update_of_a_series_without_any_value(tmp_path: Path) -> None:
+    """This function checks that a series stored before its first value is filled from the file's first day."""
+    path = tmp_path / "generation.csv"
+    options: dict[str, Any] = {"resolution": "day", "keep_missing": True}
+
+    def run(lignite: int, **start: Any) -> int:
+        coal = {k.replace("1223", "4069"): v for k, v in _padded(60).items()}
+        client = make_client(FakeSession({**_padded(lignite), **coal}))
+        return len(client.update_csv(path, "4069,1223", **options, **start))
+
+    assert run(0, start="2025") == 2 * len(_YEAR)
+    assert run(40) == 40
+    assert _held(path) == {(1223, "DE", "day"): 40, (4069, "DE", "day"): 60}
+
+
+def test_update_of_a_file_without_any_value(tmp_path: Path) -> None:
+    """This function checks that a file begun before the first value is filled from its first day."""
+    path = tmp_path / "lignite.csv"
+    options: dict[str, Any] = {"resolution": "day", "keep_missing": True}
+    empty = make_client(FakeSession(_padded(0)))
+    assert len(empty.update_csv(path, 1223, start="2025", **options)) == len(_YEAR)
+    later = make_client(FakeSession(_padded(40)))
+    assert len(later.update_csv(path, 1223, **options)) == 40
+    assert _held(path) == {(1223, "DE", "day"): 40}
+
+
+def test_lookback_counts_from_today_for_a_forecast(tmp_path: Path) -> None:
+    """This function checks that a file that runs ahead of today still gets the revisions of the last days."""
+    path = tmp_path / "forecast.csv"
+    now = pd.Timestamp.now("UTC").floor("h")
+    t0 = _ms(now - pd.Timedelta(days=5))
+    ahead = [float(i) for i in range(24 * 10)]  # five days back, five ahead
+    first = make_client(FakeSession(synthetic(411, "DE", {t0: hours(t0, *ahead)})))
+    first.update_csv(path, 411, start=now - pd.Timedelta(days=5))
+    revised = 24 * 4  # yesterday
+    ahead[revised] = -1.0
+    second = make_client(FakeSession(synthetic(411, "DE", {t0: hours(t0, *ahead)})))
+    assert second.update_csv(path, 411, lookback_days=2)["value"].tolist() == [-1.0]
+
+
+@pytest.mark.parametrize("tidy", [False, True])
+@pytest.mark.parametrize(
+    ("filter_", "options", "key"),
+    [
+        ("4068,4067", {}, (4067, "DE", "hour")),
+        ("4068", {"region": "AT"}, (4068, "AT", "hour")),
+        ("4068", {"resolution": "quarterhour"}, (4068, "DE", "quarterhour")),
+    ],
+)
+def test_added_series_starts_where_the_file_does(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    filter_: str,
+    options: dict[str, Any],
+    key: tuple[int, str, str],
+    *,
+    tidy: bool,
+) -> None:
+    """This function checks that a filter, region or resolution new to the file is fetched from the file's first date."""
+    path = tmp_path / "generation.csv"
+    session = FakeSession(
+        {
+            **_weeks(4068),
+            **_weeks(4067),
+            **_weeks(4068, region="AT"),
+            **_weeks(4068, resolution="quarterhour"),
+        }
+    )
+    old = (4068, "DE", "hour")
+    make_client(session).update_csv(path, "4068", start="2025-10-08", tidy=tidy)
+    assert _held(path) == {old: 40}
+    session.gets.clear()
+    with caplog.at_level(logging.INFO, logger="pysmard"):
+        added = make_client(session).update_csv(path, filter_, tidy=tidy, **options)
+    assert len(added) == 40
+    assert _held(path) == {old: 40, key: 40}
+    named = f"{path} holds no values of filter {key[0]}, {key[1]}, {key[2]} yet"
+    assert named in caplog.text
+    # The series already stored is asked for its last two weeks only.
+    again = [p for p in session.gets if "4068_DE_hour_" in p]
+    assert len(again) == (2 if options == {} else 0)
+    assert make_client(session).update_csv(path, filter_, tidy=tidy, **options).empty

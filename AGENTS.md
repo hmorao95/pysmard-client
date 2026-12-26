@@ -34,7 +34,7 @@ Layout:
   - `periods.py`: `TIMEZONE`, the date bounds and the chunk selection.
   - `frames.py`: the typed long frame, the rows of chart and table chunks and
     the tidy shape.
-  - `incremental.py`: the last stored date of a CSV (`_last_date`).
+  - `incremental.py`: the dates each series of a stored CSV covers (`_spans`).
 - `tests/`: pytest suite on recorded and synthetic SMARD answers
   (`tests/fixtures/`, volume series only, CC BY 4.0; see its `NOTICE.md`),
   one `test_<module>.py` per module, plus `test_live.py`. No network.
@@ -68,8 +68,9 @@ there, release a version, then bump the requirement here.
 - A 404 means SMARD has no file for that filter, region and resolution; it is
   raised as `SMARDError` and not retried. 429 and 5xx are retried by
   `get_with_retries`.
-- The latest chunk is padded with `null` up to its end: those rows are
-  dropped unless `keep_missing=True`.
+- The latest chunk is padded with `null` up to its end (31 December for daily
+  data): those rows are dropped unless `keep_missing=True`. An update resumes
+  from the last stored *value*, not from the last stored date.
 - The filter table (`filters.py`) was checked against the spec and the live
   service on 2026-12-05: `125` is the PV forecast (the spec's enum says
   `126`, which answers large negative numbers and is left out); `258` is

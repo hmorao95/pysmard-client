@@ -91,7 +91,7 @@ from pysmard.frames import (
     _to_tidy,  # For the tidy shape
     _typed,  # For typing the long frame
 )
-from pysmard.incremental import _last_date  # For where an update resumes
+from pysmard.incremental import _spans  # For where an update resumes
 from pysmard.periods import _bound, _chunks_for, _ms  # For range bounds and chunks
 from pysmard.selection import _region, _resolution  # For the argument checks
 
@@ -848,6 +848,56 @@ class SMARD(BaseClient):
         _log.info("%d new/revised values versus the existing extract", len(new))
         return new
 
+    def _resume(
+        self,
+        path: Path,
+        ids: list[int],
+        spans: pd.DataFrame,
+        lookback_days: int,
+        options: Mapping[str, Any],
+    ) -> pd.DataFrame:
+        """
+        This method fetches what :meth:`update_csv` compares with a stored file.
+
+        A series the file holds is fetched from ``lookback_days`` before the
+        last stored value of the series that lags most, or before today when
+        every series runs ahead of it (forecasts); one it holds no value of,
+        from the first date in the file.
+
+        Args:
+            path (Path): The CSV, for the log.
+            ids (list[int]): The filters asked for.
+            spans (pd.DataFrame): The dates it covers, from :func:`_spans`.
+            lookback_days (int): Days re-fetched before the last stored value.
+            options (Mapping[str, Any]): :meth:`get_data` arguments, without a
+                ``start``.
+
+        Returns:
+            pd.DataFrame: The rows of all the filters, in the order asked for.
+        """
+        area = _region(options.get("region", "DE"))
+        res = _resolution(options.get("resolution", "hour"))
+        last = spans["last"].dropna()
+        resume = min([*last, pd.Timestamp.now("UTC")])
+        recent = resume - pd.Timedelta(days=max(0, int(lookback_days)))
+        first = min(spans["first"].min(), recent)
+        parts = []
+        for fid in ids:
+            held = (fid, area, res) in last.index
+            if not held:
+                _log.info(
+                    "%s holds no values of filter %s, %s, %s yet: fetching from %s",
+                    path,
+                    fid,
+                    area,
+                    res,
+                    first,
+                )
+            start = recent if held else first
+            parts.append(self._pandas(fid, {**options, "start": start}))
+        filled = [part for part in parts if not part.empty]
+        return pd.concat(filled, ignore_index=True) if filled else parts[0]
+
     def update_csv(
         self,
         path: str | Path,
@@ -860,19 +910,22 @@ class SMARD(BaseClient):
 
         On the first run the whole range is written (from ``start``, or the
         latest chunk). Later runs re-fetch from ``lookback_days`` days before
-        the last stored date of the series that lags most (SMARD revises
+        the last stored value of the series that lags most (SMARD revises
         recent values as better data arrive), so a weekly run of hourly data
-        is one or two chunk requests per series. New rows are appended,
+        is one or two chunk requests per series. When every series runs ahead
+        of today (forecasts), the days count from today. A filter, region or
+        resolution the file does not hold yet is fetched from the first date
+        in the file; pass ``start`` for an earlier one. New rows are appended,
         changed values overwrite stale ones, and stored history is kept. The
         update is wrapkit's ``update_frame``: the file is sorted by the key
-        and has the same bytes on every run. Use the same filters and options
-        (``tidy`` included) on every run: a file with other columns raises
+        and has the same bytes on every run. Use the same options (``tidy``
+        included) on every run: a file with other columns raises
         ``wrapkit.incremental.SchemaChangeError``.
 
         Args:
             path (str | Path): CSV to create or update in place.
             filter (object): Filter ids or names.
-            lookback_days (int): Days re-fetched before the last stored date.
+            lookback_days (int): Days re-fetched before the last stored value.
             **kwargs (Any): Further :meth:`get_data` arguments (``region``,
                 ``resolution``, ``start``, ``end``, ``tidy``, ...). An
                 explicit ``start`` overrides the look-back.
@@ -882,10 +935,12 @@ class SMARD(BaseClient):
             was already up to date.
         """
         path = Path(path)
-        options = dict(kwargs)
-        if options.get("start") is None and (last := _last_date(path)) is not None:
-            options["start"] = last - pd.Timedelta(days=max(0, int(lookback_days)))
-        fresh = self._pandas(filter, options)
+        ids = _filter_ids(filter)
+        spans = _spans(path)
+        if kwargs.get("start") is None and not spans.empty:
+            fresh = self._resume(path, ids, spans, lookback_days, kwargs)
+        else:
+            fresh = self._pandas(ids, kwargs)
         if fresh.empty:
             # Nothing fetched adds nothing: leave the file as it is (and do
             # not create a header-only file on a first run).

@@ -197,16 +197,22 @@ smard.new_observations("generation.csv", "4068,4067", start="2026-11-01")
 ```
 
 Later runs of `update_csv` re-fetch from seven days (`lookback_days`) before
-the last stored date of the series that lags most, since SMARD revises
+the last stored value of the series that lags most, since SMARD revises
 recent values as better data arrive; for hourly data that is one or two
-chunks per series. Rows are matched on filter, region, resolution and
-`date` (UTC); a changed value counts as a revision. The update is wrapkit's
-`update_frame`, so the file is sorted by the key and has the same bytes on
-every run. Use the same filters and options on every run: a file with other
-columns (the tidy shape against the default one) raises
-`wrapkit.incremental.SchemaChangeError` instead of mixing rows. CSV dates are ISO 8601 with their offset; Excel has no
-time zones, so `date` is written as UTC wall time and `date_local` as Berlin
-wall time.
+chunks per series. In a file of forecasts only, which run ahead of today, the
+days count from today. A filter, region or resolution that the file does not
+hold yet is fetched from the first date in the file, so that it covers the same
+range; pass `start` for an earlier one.
+
+Rows are matched on filter, region, resolution and `date` (UTC); a changed
+value counts as a revision. The update is wrapkit's `update_frame`, so the file
+is sorted by the key and has the same bytes on every run. Use the same options
+on every run, and keep asking for every filter that should stay current: a
+filter left out is not updated. A file with other columns (the tidy shape
+against the default one) raises `wrapkit.incremental.SchemaChangeError` instead
+of mixing rows. CSV dates are ISO 8601 with their offset; Excel has no time
+zones, so `date` is written as UTC wall time and `date_local` as Berlin wall
+time.
 
 ## Downloads and memory
 
@@ -297,8 +303,8 @@ src/pysmard/
   frames.py            SMARD's answers turned into frames: the typed long
                        frame, its rows from chart and table chunks, the tidy
                        shape. No HTTP.
-  incremental.py       The last stored date of a CSV, where
-                       `pysmard.SMARD.update_csv` resumes.
+  incremental.py       The dates each series of a stored CSV covers, from
+                       which `pysmard.SMARD.update_csv` resumes.
   models.py            The typed record of one SMARD series (`Filter`).
   periods.py           Date bounds in Europe/Berlin time, millisecond
                        timestamps and the chunks that cover a date range. No
