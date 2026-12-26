@@ -91,7 +91,10 @@ from pysmard.frames import (
     _to_tidy,  # For the tidy shape
     _typed,  # For typing the long frame
 )
-from pysmard.incremental import _last_date  # For where an update resumes
+from pysmard.incremental import (
+    _refuse_forecast,  # For files that hold the forecast load as the load
+    _spans,  # For where an update resumes
+)
 from pysmard.periods import _bound, _chunks_for, _ms  # For range bounds and chunks
 from pysmard.selection import _region, _resolution  # For the argument checks
 
@@ -130,6 +133,21 @@ _HTTP_NOT_FOUND = 404
 _HTTP_ERROR = 400
 
 _log = package_logger(_PACKAGE)
+
+
+def _place(options: Mapping[str, Any]) -> tuple[str, str]:
+    """
+    This function returns the region and resolution of :meth:`SMARD.get_data` arguments.
+
+    Args:
+        options (Mapping[str, Any]): The arguments.
+
+    Returns:
+        tuple[str, str]: Both as SMARD spells them, or :meth:`SMARD.get_data`'s
+        defaults.
+    """
+    region = _region(options.get("region", "DE"))
+    return region, _resolution(options.get("resolution", "hour"))
 
 
 # --------------------------------------------------------------------------- #
@@ -524,9 +542,11 @@ class SMARD(BaseClient):
             region (str): Region code (see :data:`REGIONS`).
             resolution (str): ``quarterhour``, ``hour`` (default), ``day``,
                 ``week``, ``month`` or ``year``.
-            start (object): First instant: a date, datetime or string; a time
-                without a zone is Europe/Berlin time. ``None``: only the chunk
-                holding ``end`` (the latest chunk without ``end``).
+            start (object): First instant: a date, a datetime, or text such as
+                ``"2026-11-30"``, ``"20261130"``, ``"2026-11"``, ``"2026"`` or
+                ``"2026-11-30T12:00"``; a time without a zone is Europe/Berlin
+                time. ``None``: only the chunk holding ``end`` (the latest
+                chunk without ``end``).
             end (object): Last instant, included; a year, month or day alone
                 covers all of it (``"2026-11-30"`` runs to 23:59 that day).
                 ``None`` for everything published.
@@ -833,9 +853,16 @@ class SMARD(BaseClient):
 
         Returns:
             pd.DataFrame: The new (and revised) rows.
-        """
-        fresh = self._pandas(filter, kwargs)
+
+        Raises:
+            ValueError: If measured load (410) is asked for and ``existing``
+                holds its forecast (411) instead (see :meth:`update_csv`).
+        """  # ruff: ignore[extraneous-docstring-exception] - raised by _refuse_forecast
+        ids = _filter_ids(filter)
+        fresh = self._pandas(ids, kwargs)
         prior = read_existing(existing, fresh, ["value"])
+        source = existing if isinstance(existing, str | Path) else "The extract"
+        _refuse_forecast(prior, ids, *_place(kwargs), source)
         new = select_new(
             fresh,
             prior,
@@ -845,6 +872,57 @@ class SMARD(BaseClient):
         )
         _log.info("%d new/revised values versus the existing extract", len(new))
         return new
+
+    def _resume(
+        self,
+        path: Path,
+        ids: list[int],
+        spans: pd.DataFrame,
+        lookback_days: int,
+        options: Mapping[str, Any],
+    ) -> pd.DataFrame:
+        """
+        This method fetches what :meth:`update_csv` compares with a stored file.
+
+        A series the file holds is fetched from ``lookback_days`` before the
+        last stored value of the series that lags most, or before today when
+        every series runs ahead of it (forecasts); one it holds no value of,
+        from the first date in the file. Nothing is fetched from before that
+        date.
+
+        Args:
+            path (Path): The CSV, for the log.
+            ids (list[int]): The filters asked for.
+            spans (pd.DataFrame): The dates it covers, from :func:`_spans`.
+            lookback_days (int): Days re-fetched before the last stored value.
+            options (Mapping[str, Any]): :meth:`get_data` arguments, without a
+                ``start``.
+
+        Returns:
+            pd.DataFrame: The rows of all the filters, sorted like those of
+            :meth:`get_data`.
+        """
+        area, res = _place(options)
+        last = spans["last"].dropna()
+        resume = min([*last, pd.Timestamp.now("UTC")])
+        first = spans["first"].min()
+        recent = max(first, resume - pd.Timedelta(days=max(0, int(lookback_days))))
+        parts = []
+        for fid in sorted(ids):
+            held = (fid, area, res) in last.index
+            if not held:
+                _log.info(
+                    "%s holds no values of filter %s, %s, %s yet: fetching from %s",
+                    path,
+                    fid,
+                    area,
+                    res,
+                    first,
+                )
+            start = recent if held else first
+            parts.append(self._pandas(fid, {**options, "start": start}))
+        filled = [part for part in parts if not part.empty]
+        return pd.concat(filled, ignore_index=True) if filled else parts[0]
 
     def update_csv(
         self,
@@ -858,19 +936,23 @@ class SMARD(BaseClient):
 
         On the first run the whole range is written (from ``start``, or the
         latest chunk). Later runs re-fetch from ``lookback_days`` days before
-        the last stored date of the series that lags most (SMARD revises
+        the last stored value of the series that lags most (SMARD revises
         recent values as better data arrive), so a weekly run of hourly data
-        is one or two chunk requests per series. New rows are appended,
+        is one or two chunk requests per series. When every series runs ahead
+        of today (forecasts), the days count from today. A filter, region or
+        resolution the file does not hold yet is fetched from the first date
+        in the file. No update reaches further back than that date; pass
+        ``start`` for an earlier one. New rows are appended,
         changed values overwrite stale ones, and stored history is kept. The
         update is wrapkit's ``update_frame``: the file is sorted by the key
-        and has the same bytes on every run. Use the same filters and options
-        (``tidy`` included) on every run: a file with other columns raises
+        and has the same bytes on every run. Use the same options (``tidy``
+        included) on every run: a file with other columns raises
         ``wrapkit.incremental.SchemaChangeError``.
 
         Args:
             path (str | Path): CSV to create or update in place.
             filter (object): Filter ids or names.
-            lookback_days (int): Days re-fetched before the last stored date.
+            lookback_days (int): Days re-fetched before the last stored value.
             **kwargs (Any): Further :meth:`get_data` arguments (``region``,
                 ``resolution``, ``start``, ``end``, ``tidy``, ...). An
                 explicit ``start`` overrides the look-back.
@@ -878,12 +960,20 @@ class SMARD(BaseClient):
         Returns:
             pd.DataFrame: The rows newly added or revised; empty when the file
             was already up to date.
-        """
+
+        Raises:
+            ValueError: If measured load (410) is asked for and the file holds
+                its forecast (411) instead: up to version 0.1.0 the name
+                ``"Netzlast"`` gave the forecast. Nothing is written.
+        """  # ruff: ignore[extraneous-docstring-exception] - raised by _refuse_forecast
         path = Path(path)
-        options = dict(kwargs)
-        if options.get("start") is None and (last := _last_date(path)) is not None:
-            options["start"] = last - pd.Timedelta(days=max(0, int(lookback_days)))
-        fresh = self._pandas(filter, options)
+        ids = _filter_ids(filter)
+        spans = _spans(path)
+        _refuse_forecast(spans.index.to_frame(), ids, *_place(kwargs), path)
+        if kwargs.get("start") is None and not spans.empty:
+            fresh = self._resume(path, ids, spans, lookback_days, kwargs)
+        else:
+            fresh = self._pandas(ids, kwargs)
         if fresh.empty:
             # Nothing fetched adds nothing: leave the file as it is (and do
             # not create a header-only file on a first run).

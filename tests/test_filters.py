@@ -3,6 +3,7 @@
 from __future__ import annotations  # For postponed evaluation of annotations
 
 import importlib  # For loading the filters module itself
+import logging  # For the level of the captured log
 
 import pytest  # For parametrisation and raises checks
 
@@ -93,3 +94,104 @@ def test_filter_ids_parsing() -> None:
         filters_module._filter_ids(" , ")
     with pytest.raises(ValueError, match="positive"):
         filters_module._filter_ids(-1)
+
+
+# --------------------------------------------------------------------------- #
+# Names shared by a measured series and its forecast
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("name", ["Netzlast", " netzlast ", "NETZLAST"])
+def test_netzlast_is_the_measured_load(name: str) -> None:
+    """This function checks that the German word for grid load gives the measured series, not the forecast."""
+    assert filter_id(name) == 410
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Forecast grid load", "Prognostizierter Stromverbrauch: Netzlast", 411, "411"],
+)
+def test_forecast_load_has_its_own_names(name: object) -> None:
+    """This function checks that the forecast grid load is reached by its full names and its id."""
+    assert filter_id(name) == 411
+
+
+@pytest.mark.parametrize(
+    ("name", "ids"),
+    [
+        ("Gesamt", [410, 122]),
+        ("Offshore", [1225, 3791]),
+        ("Onshore", [4067, 123]),
+        ("Sonstige", [1227, 1228, 715]),
+        ("Photovoltaik", [4068, 125, 5097]),
+        ("Pumpspeicher", [4070, 4387]),
+        ("grid load", [410, 411]),
+    ],
+)
+def test_shared_names_are_refused(name: str, ids: list[int]) -> None:
+    """This function checks that a name of several series raises, with every candidate in the message."""
+    with pytest.raises(ValueError, match="several SMARD filters") as info:
+        filter_id(name)
+    for fid in ids:
+        assert f"{fid} {FILTERS[fid].name}" in str(info.value)
+
+
+@pytest.mark.parametrize(
+    ("name", "ids"),
+    [
+        ("Stromverbrauch: Netzlast", [410, 411]),
+        ("Erzeugung: Onshore", [4067, 123]),
+        ("Erzeugung: Offshore", [1225, 3791]),
+        ("generation: total", [410, 122]),
+        ("generation: photovoltaics", [4068, 125, 5097]),
+    ],
+)
+def test_part_of_a_forecast_name_is_refused(name: str, ids: list[int]) -> None:
+    """This function checks that a text only a forecast's name contains raises when a measured series has the label."""
+    assert len(find_filters(name)) == 1
+    with pytest.raises(ValueError, match="several SMARD filters") as info:
+        filter_id(name)
+    for fid in ids:
+        assert f"{fid} {FILTERS[fid].name}" in str(info.value)
+
+
+@pytest.mark.parametrize(
+    ("name", "warned"),
+    [
+        ("Wind und Photovoltaik", True),
+        ("wind and photovoltaics", True),
+        ("Erzeugung: Wind und Photovoltaik", True),
+        ("Forecast generation: wind and photovoltaics", False),
+        ("Prognostizierte Erzeugung: Wind und Photovoltaik", False),
+        (5097, False),
+    ],
+)
+def test_unnamed_forecast_logs_a_warning(
+    caplog: pytest.LogCaptureFixture, name: object, *, warned: bool
+) -> None:
+    """This function checks that a forecast reached by a text that does not say so is named in a warning."""
+    with caplog.at_level(logging.WARNING, logger="pysmard"):
+        assert filter_id(name) == 5097
+    assert ("is a forecast: filter 5097" in caplog.text) is warned
+
+
+@pytest.mark.parametrize(
+    "both", ["410,Netzlast", ["Netzlast", 410], "netzlast;Gesamt (Netzlast)"]
+)
+def test_netzlast_next_to_the_load_is_refused(both: object) -> None:
+    """This function checks that a call that once gave the load and its forecast does not quietly give the load alone."""
+    with pytest.raises(ValueError, match=r"asked for twice.*'410,411'"):
+        filters_module._filter_ids(both)
+    assert filters_module._filter_ids("Netzlast,411,Netzlast") == [410, 411]
+
+
+def test_every_name_of_the_table() -> None:
+    """This function checks that each full name gives its own series, and a short one never another."""
+    for entry in FILTERS.values():
+        assert filter_id(entry.name) == entry.id
+        assert filter_id(entry.name_de) == entry.id
+        short = entry.name_de.split(": ", 1)[-1]
+        try:
+            found = filter_id(short)
+        except ValueError:
+            assert len(find_filters(short)) > 1
+        else:
+            assert found == entry.id or (short, found) == ("Netzlast", 410)

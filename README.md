@@ -130,12 +130,17 @@ in Europe/Berlin time, the zone SMARD's days, weeks, months and years follow
 (a daily value starts at local midnight, so its `date` is 22:00 or 23:00 UTC
 the day before). The tidy shape keeps only the UTC `date`.
 
-`start` and `end` take dates, datetimes or strings. A time without a zone is
-read as Europe/Berlin time. `end` is included, and an end given as a day,
-month or year alone covers all of it: `end="2026-11-30"` runs to 23:59 that
-day, `end="2026"` to the end of the year. Without `start`, only the chunk
-holding `end` is read (the latest chunk when `end` is missing too): the
-latest week of hourly data, the latest year of daily data.
+`start` and `end` take dates, datetimes or text: a day as `2026-11-30` or
+`20261130`, a month as `2026-11`, a year as `2026` (a number works too), a time
+as `2026-11-30T12:00`. Any other spelling, such as `30.11.2026`, `01/11/2026`
+or `2026-Q2`, raises `ValueError`. A time without a zone is read as
+Europe/Berlin time. `end` is included, and an end given as a day, month or year
+alone covers all of it: `end="2026-11-30"` runs to 23:59 that day, `end="2026"`
+to the end of the year. A `datetime` or a pandas `Timestamp` is an instant, so
+midnight ends the range at midnight; pass a `date` or text for the whole day.
+Without `start`, only the chunk holding `end` is read (the latest chunk when
+`end` is missing too): the latest week of hourly data, the latest year of daily
+data.
 
 The latest chunk runs into the future with `null` values. Rows without a
 value are dropped; `keep_missing=True` keeps them (with a missing `value`).
@@ -146,7 +151,18 @@ value are dropped; `keep_missing=True` keeps them (with a missing `value`).
 labels it), category and unit. `filters()` shows it as a table;
 `find_filters(text, category)` searches the names (case and accents ignored)
 and `filter_id(name)` gives one id (an exact name, or a text only one name
-contains). Any other integer id can be fetched too; it has no name or unit.
+contains). A text that several names contain, such as `Photovoltaik` or
+`Onshore`, raises `ValueError` and lists them. `Netzlast` is the measured grid
+load (`410`); its forecast (`411`) is `Forecast grid load`, in German
+`Prognostizierter Stromverbrauch: Netzlast`. Any other integer id can be fetched
+too; it has no name or unit.
+
+Forecasts have full names that say so: `Forecast generation: wind onshore`,
+`Prognostizierte Erzeugung: Onshore`. One shorter text gives a forecast all the
+same: `Wind und Photovoltaik` or `wind and photovoltaics` is `5097`, since the
+table has no measured series of that name. The client then logs a warning (the
+command line shows it, a script only once logging is set up); for measured
+generation, ask for `1225,4067,4068` and add them up.
 
 | category | ids |
 |---|---|
@@ -192,16 +208,26 @@ smard.new_observations("generation.csv", "4068,4067", start="2026-11-01")
 ```
 
 Later runs of `update_csv` re-fetch from seven days (`lookback_days`) before
-the last stored date of the series that lags most, since SMARD revises
+the last stored value of the series that lags most, since SMARD revises
 recent values as better data arrive; for hourly data that is one or two
-chunks per series. Rows are matched on filter, region, resolution and
-`date` (UTC); a changed value counts as a revision. The update is wrapkit's
-`update_frame`, so the file is sorted by the key and has the same bytes on
-every run. Use the same filters and options on every run: a file with other
-columns (the tidy shape against the default one) raises
-`wrapkit.incremental.SchemaChangeError` instead of mixing rows. CSV dates are ISO 8601 with their offset; Excel has no
-time zones, so `date` is written as UTC wall time and `date_local` as Berlin
-wall time.
+chunks per series. In a file of forecasts only, which run ahead of today, the
+days count from today. A filter, region or resolution that the file does not
+hold yet is fetched from the first date in the file, so that it covers the same
+range. No update reaches further back than that date; pass `start` for an
+earlier one.
+
+Rows are matched on filter, region, resolution and `date` (UTC); a changed
+value counts as a revision. The update is wrapkit's `update_frame`, so the file
+is sorted by the key and has the same bytes on every run. Use the same options
+on every run, and keep asking for every filter that should stay current: a
+filter left out is not updated. A file with other columns (the tidy shape
+against the default one) raises `wrapkit.incremental.SchemaChangeError` instead
+of mixing rows. A file that holds the forecast grid load (`411`) and not the
+measured one (`410`) raises `ValueError` when the measured load alone is asked
+for: up to version 0.1.0 the name `Netzlast` gave the forecast.
+
+CSV dates are ISO 8601 with their offset; Excel has no time zones, so `date` is
+written as UTC wall time and `date_local` as Berlin wall time.
 
 ## Downloads and memory
 
@@ -292,8 +318,8 @@ src/pysmard/
   frames.py            SMARD's answers turned into frames: the typed long
                        frame, its rows from chart and table chunks, the tidy
                        shape. No HTTP.
-  incremental.py       The last stored date of a CSV, where
-                       `pysmard.SMARD.update_csv` resumes.
+  incremental.py       Which series a stored extract holds and the dates they
+                       cover, from which `pysmard.SMARD.update_csv` resumes.
   models.py            The typed record of one SMARD series (`Filter`).
   periods.py           Date bounds in Europe/Berlin time, millisecond
                        timestamps and the chunks that cover a date range. No
