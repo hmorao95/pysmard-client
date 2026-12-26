@@ -157,6 +157,13 @@ load (`410`); its forecast (`411`) is `Forecast grid load`, in German
 `Prognostizierter Stromverbrauch: Netzlast`. Any other integer id can be fetched
 too; it has no name or unit.
 
+Forecasts have full names that say so: `Forecast generation: wind onshore`,
+`Prognostizierte Erzeugung: Onshore`. One shorter text gives a forecast all the
+same: `Wind und Photovoltaik` or `wind and photovoltaics` is `5097`, since the
+table has no measured series of that name. The client then logs a warning (the
+command line shows it, a script only once logging is set up); for measured
+generation, ask for `1225,4067,4068` and add them up.
+
 | category | ids |
 |---|---|
 | generation | 1223 lignite, 1224 nuclear, 1225 wind offshore, 1226 hydropower, 1227 other conventional, 1228 other renewables, 4066 biomass, 4067 wind onshore, 4068 photovoltaics, 4069 hard coal, 4070 pumped storage, 4071 natural gas |

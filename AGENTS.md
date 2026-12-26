@@ -81,8 +81,10 @@ there, release a version, then bump the requirement here.
 - SMARD labels a forecast like the measured series, under another heading
   ("Prognostizierter Stromverbrauch: Netzlast"). A label without its heading
   must not give the forecast when a measured series has the word too:
-  `filter_id` refuses a text that several names contain, and `Netzlast` is the
-  measured load (410).
+  `filter_id` refuses a text that several names contain, also after a heading
+  that does not say forecast (`Erzeugung: Onshore`), and `Netzlast` is the
+  measured load (410). A forecast without a measured namesake
+  (`Wind und Photovoltaik`, 5097) logs a warning.
 - Dates: `date` is UTC (unique across DST), `date_local` Europe/Berlin. A
   naive `start`/`end` is Berlin time; a date-only `end` covers that whole
   day, month or year. Text must be ISO 8601 or `YYYYMMDD` (`_bound`): pandas

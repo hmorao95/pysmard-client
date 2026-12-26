@@ -9,25 +9,47 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
-- **The name `Netzlast` gave the forecast of the grid load (filter 411), not the
-  measured load (410)**, in every method and on the command line, since 0.1.0.
-  It now gives the measured load. The two are close (in the week of 21 December
-  2026 the forecast was 3.2% higher on average and at most 13% off in an hour),
-  so the values do not show it; the columns `filter` (411) and `filter_name`
-  ("Forecast grid load") do. **Every extract fetched by the name `Netzlast` must
-  be fetched again.** The id 410 and the names `Total (grid load)` and
-  `Gesamt (Netzlast)` were right. The forecast is still there as 411,
-  `Forecast grid load` or `Prognostizierter Stromverbrauch: Netzlast`.
+- **The same name now returns another series: `Netzlast` gives the measured grid
+  load (filter 410), no longer its forecast (411)**, in every method and on the
+  command line. 0.1.0 gave the forecast. The two are close (in the week of 21
+  December 2026 the forecast was 3.2% higher on average and at most 13% off in
+  an hour), so the values do not show it; the columns `filter` (411) and
+  `filter_name` ("Forecast grid load") do. **Every extract fetched by the name
+  `Netzlast` must be fetched again**, unless the forecast was meant. The id 410
+  and the names `Total (grid load)` and `Gesamt (Netzlast)` were right. The
+  forecast is still there as 411, `Forecast grid load` or
+  `Prognostizierter Stromverbrauch: Netzlast`.
 
   `update_csv` and `new_observations` do not add measured load to such an
   extract: when it holds 411 and not 410, asking for 410 alone raises
   `ValueError`, before the file is touched. Delete the file and fetch the whole
-  range again. To keep both series in one file, ask for `"410,411"`.
-- The names `Gesamt`, `Onshore`, `Offshore` and `Sonstige` gave forecasts too
-  (122, 123, 3791 and 715), although measured series have the same word in their
-  names. They now raise `ValueError` with the ids to choose from, as
-  `Photovoltaik` did. Extracts fetched by these names hold forecasts: fetch them
-  again by id if you meant the measured series.
+  range again. To keep both series in one file, ask for `"410,411"`. Rows that
+  your own code appends to a file are not checked: look at the `filter` column.
+
+  A call that names both, such as `"410,Netzlast"`, gave the load and its
+  forecast; it now raises `ValueError`, since both mean 410. Write `"410,411"`.
+  In a file that already holds both, `Netzlast` alone now updates 410 and leaves
+  the forecast as it is.
+- **The names `Gesamt`, `Onshore`, `Offshore` and `Sonstige` now raise
+  `ValueError`** with the ids to choose from, as `Photovoltaik` did. They gave
+  forecasts, although measured series have the same word in their names. Replace
+  them by an id:
+  - `Gesamt`: 122 for the forecast of total generation, as before; 410 for the
+    measured grid load, "Gesamt (Netzlast)";
+  - `Onshore`: 123 for the forecast, as before; 4067 for measured onshore wind;
+  - `Offshore`: 3791 for the forecast, as before; 1225 for measured offshore
+    wind;
+  - `Sonstige`: 715 for the forecast, as before; 1227 (other conventional) or
+    1228 (other renewables) for measured generation.
+
+  The same holds for these words after a heading that does not say forecast, such
+  as `Stromverbrauch: Netzlast` or `Erzeugung: Onshore`. Extracts fetched by any
+  of these names hold forecasts: fetch them again if you meant the measured
+  series.
+- `Wind und Photovoltaik` and `wind and photovoltaics` still give a forecast
+  (5097), since the table has no measured series of that name. They now log a
+  warning that says so, which the command line shows; the id and the full names
+  do not.
 - A filter, region or resolution added to an existing file with `update_csv` got
   only the last seven days, without a message, and later runs never filled the
   gap. It is now fetched from the first date in the file. 0.1.0 has the fault,

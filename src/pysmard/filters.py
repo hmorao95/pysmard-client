@@ -30,9 +30,14 @@ from collections.abc import Iterable  # For telling one filter from several
 
 import pandas as pd  # For the filter table frame
 
+# Shared plumbing of the wrappers (logging, throttle, retries, CLI, frames).
+from wrapkit.log import package_logger  # For the warning about unnamed forecasts
+
 from pysmard.models import Filter  # For the filter record
 
 __all__ = ["FILTERS", "Filter", "filter_id", "filters", "find_filters"]
+
+_log = package_logger("pysmard")
 
 # Units: generation, consumption and their forecasts are energy per interval
 # (MWh in the hour, quarter-hour, day, ...); market prices are EUR per MWh.
@@ -224,13 +229,35 @@ def find_filters(query: str = "", category: str | None = None) -> list[Filter]:
     ]
 
 
+def _unsaid_forecast(found: list[Filter], needle: str) -> bool:
+    """
+    This function tells whether a text stands for one forecast without saying that it is one.
+
+    Args:
+        found (list[Filter]): The filters whose name contains the text.
+        needle (str): The text, folded.
+
+    Returns:
+        bool: ``True`` for ``"wind und photovoltaik"`` (5097), ``False`` for a
+        full name such as ``"forecast grid load"``.
+    """
+    return (
+        len(found) == 1
+        and found[0].category.endswith("_forecast")
+        and "forecast" not in needle
+        and "prognos" not in needle
+    )
+
+
 def filter_id(name: object) -> int:
     """
     This function returns the id of a filter given by id, or by English or German name.
 
     A name matches exactly (ignoring case and accents) or, failing that, as
     the only filter whose name contains it. ``"Netzlast"`` is the measured grid
-    load (410); its forecast (411) is ``"Forecast grid load"``.
+    load (410); its forecast (411) is ``"Forecast grid load"``. A text that
+    stands for a forecast without saying so, such as ``"Wind und
+    Photovoltaik"`` (5097), logs a warning.
 
     Args:
         name (object): An id (``4068``, ``"4068"``) or a name
@@ -254,7 +281,15 @@ def filter_id(name: object) -> int:
     # "Onshore" is the forecast's label, and part of the measured series' one.
     exact = [f for f in FILTERS.values() if needle in {fold(f.name), fold(f.name_de)}]
     found = exact or find_filters(text)
+    if _unsaid_forecast(found, needle):
+        # "Erzeugung: Onshore" is part of the forecast's name only: the measured
+        # series is "Stromerzeugung: Wind Onshore". Look for the label alone.
+        found = find_filters(text.rsplit(":", 1)[-1])
     if len(found) == 1:
+        if _unsaid_forecast(found, needle):
+            _log.warning(
+                "%r is a forecast: filter %s, %s.", text, found[0].id, found[0].name
+            )
         return found[0].id
     if not found:
         msg = f"No SMARD filter is called {text!r}; see pysmard.filters() or `smard filters`."
@@ -309,7 +344,9 @@ def _filter_ids(values: object) -> list[int]:
         list[int]: The distinct ids in order.
 
     Raises:
-        ValueError: If no filter is given, or one cannot be resolved.
+        ValueError: If no filter is given, one cannot be resolved, or
+            ``"Netzlast"`` stands next to another name or the id of the
+            measured load: up to version 0.1.0 that asked for two series.
     """
     if isinstance(values, str):
         items: Iterable[object] = re.split(r"[,;]", values)
@@ -321,7 +358,16 @@ def _filter_ids(values: object) -> list[int]:
     if not given:
         msg = "No SMARD filter given."
         raise ValueError(msg)
-    ids = list(dict.fromkeys(filter_id(v) for v in given))
+    found = [filter_id(v) for v in given]
+    everyday = [v for v in given if fold(str(v).strip()) in _EVERYDAY_NAMES]
+    if everyday and found.count(LOAD) > len(everyday):
+        msg = (
+            f"{everyday[0]!r} is the measured grid load ({LOAD}), which is asked for "
+            f"twice. Up to version 0.1.0 the name gave the forecast: ask for "
+            f"'{LOAD},{LOAD_FORECAST}' to get both."
+        )
+        raise ValueError(msg)
+    ids = list(dict.fromkeys(found))
     bad = [i for i in ids if i <= 0]
     if bad:
         msg = f"SMARD filter ids are positive integers, got {bad!r}."
