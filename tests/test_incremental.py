@@ -243,6 +243,15 @@ def test_added_series_starts_where_the_file_does(
     assert make_client(session).update_csv(path, filter_, tidy=tidy, **options).empty
 
 
+def test_update_returns_rows_sorted_by_filter(tmp_path: Path) -> None:
+    """This function checks that an update returns its rows in the order of get_data, whatever the order asked for."""
+    path = tmp_path / "generation.csv"
+    session = FakeSession({**_weeks(4068), **_weeks(4067), **_weeks(1223)})
+    make_client(session).update_csv(path, "4068", start="2025-10-08")
+    added = make_client(session).update_csv(path, "4068,4067,1223")
+    assert added["filter"].drop_duplicates().tolist() == [1223, 4067]
+
+
 # --------------------------------------------------------------------------- #
 # Files that hold the forecast under the name "Netzlast"
 # --------------------------------------------------------------------------- #
@@ -297,7 +306,7 @@ def test_forecast_file_can_go_on(tmp_path: Path, load_session: FakeSession) -> N
     assert client.update_csv(path, "Forecast grid load").empty
     assert len(client.update_csv(path, "410,411")) == 40
     assert _held(path) == {(410, "DE", "hour"): 40, (411, "DE", "hour"): 40}
-    # A file that holds both is no old file: either can go on alone.
+    # In a file that holds both, either can go on alone.
     assert client.update_csv(path, "Netzlast").empty
     assert len(client.update_csv(path, "Netzlast", region="AT")) == 40
 

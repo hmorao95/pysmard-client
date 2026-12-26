@@ -899,7 +899,8 @@ class SMARD(BaseClient):
                 ``start``.
 
         Returns:
-            pd.DataFrame: The rows of all the filters, in the order asked for.
+            pd.DataFrame: The rows of all the filters, sorted like those of
+            :meth:`get_data`.
         """
         area, res = _place(options)
         last = spans["last"].dropna()
@@ -907,7 +908,7 @@ class SMARD(BaseClient):
         first = spans["first"].min()
         recent = max(first, resume - pd.Timedelta(days=max(0, int(lookback_days))))
         parts = []
-        for fid in ids:
+        for fid in sorted(ids):
             held = (fid, area, res) in last.index
             if not held:
                 _log.info(
