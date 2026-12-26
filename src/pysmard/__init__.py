@@ -46,7 +46,7 @@ from pysmard.selection import (
 )
 
 #: The package version (kept equal to pyproject.toml and CITATION.cff).
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "BASE_URL",

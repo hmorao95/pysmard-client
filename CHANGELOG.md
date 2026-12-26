@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
 ### Fixed
 
 - **The same name now returns another series: `Netzlast` gives the measured grid
@@ -200,5 +202,6 @@ The first release on PyPI (`pip install pysmard-client`).
   to the job that needs them. Dependabot waits seven days before proposing a
   new release.
 
-[Unreleased]: https://github.com/hmorao95/pysmard-client/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/hmorao95/pysmard-client/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/hmorao95/pysmard-client/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/hmorao95/pysmard-client/releases/tag/v0.1.0

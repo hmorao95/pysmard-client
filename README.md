@@ -397,7 +397,7 @@ checks on 3.12 and the tests on 3.12 and 3.13.
 
 If you use this wrapper, please cite it (see `CITATION.cff`):
 
-> Morão, H. (2026). *pysmard-client* (v0.1.0) [Software].
+> Morão, H. (2026). *pysmard-client* (v0.2.0) [Software].
 > https://github.com/hmorao95/pysmard-client
 
 Please also cite the data: "Bundesnetzagentur | SMARD.de", with the series
