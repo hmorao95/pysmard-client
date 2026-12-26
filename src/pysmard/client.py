@@ -887,7 +887,8 @@ class SMARD(BaseClient):
         A series the file holds is fetched from ``lookback_days`` before the
         last stored value of the series that lags most, or before today when
         every series runs ahead of it (forecasts); one it holds no value of,
-        from the first date in the file.
+        from the first date in the file. Nothing is fetched from before that
+        date.
 
         Args:
             path (Path): The CSV, for the log.
@@ -903,8 +904,8 @@ class SMARD(BaseClient):
         area, res = _place(options)
         last = spans["last"].dropna()
         resume = min([*last, pd.Timestamp.now("UTC")])
-        recent = resume - pd.Timedelta(days=max(0, int(lookback_days)))
-        first = min(spans["first"].min(), recent)
+        first = spans["first"].min()
+        recent = max(first, resume - pd.Timedelta(days=max(0, int(lookback_days))))
         parts = []
         for fid in ids:
             held = (fid, area, res) in last.index
@@ -939,7 +940,8 @@ class SMARD(BaseClient):
         is one or two chunk requests per series. When every series runs ahead
         of today (forecasts), the days count from today. A filter, region or
         resolution the file does not hold yet is fetched from the first date
-        in the file; pass ``start`` for an earlier one. New rows are appended,
+        in the file. No update reaches further back than that date; pass
+        ``start`` for an earlier one. New rows are appended,
         changed values overwrite stale ones, and stored history is kept. The
         update is wrapkit's ``update_frame``: the file is sorted by the key
         and has the same bytes on every run. Use the same options (``tidy``

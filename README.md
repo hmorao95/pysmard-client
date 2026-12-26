@@ -206,7 +206,8 @@ recent values as better data arrive; for hourly data that is one or two
 chunks per series. In a file of forecasts only, which run ahead of today, the
 days count from today. A filter, region or resolution that the file does not
 hold yet is fetched from the first date in the file, so that it covers the same
-range; pass `start` for an earlier one.
+range. No update reaches further back than that date; pass `start` for an
+earlier one.
 
 Rows are matched on filter, region, resolution and `date` (UTC); a changed
 value counts as a revision. The update is wrapkit's `update_frame`, so the file

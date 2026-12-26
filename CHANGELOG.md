@@ -49,6 +49,11 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 - `update_csv` counted the look-back of a file that holds only forecasts from
   their last date, which lies ahead of today, so it compared fewer past days than
   `lookback_days` says. It now counts from today.
+- The second run of `update_csv` on a file shorter than the look-back added rows
+  from before the first run's range and reported them as new: up to seven days
+  for a file begun without `start`, and for `update-csv --start` given twice with
+  a recent date. An update now goes no further back than the first date in the
+  file. The rows added are right; cut them by date if you do not want them.
 - A `start` or `end` in another spelling than `2026-11-30` was misread without
   a message, since 0.1.0. An end written `20261130`, `2026/11/30` or
   `30.11.2026` lost the last 23 hours of that day, `2026/11` and `2026-Q2` kept

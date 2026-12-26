@@ -185,6 +185,20 @@ def test_lookback_counts_from_today_for_a_forecast(tmp_path: Path) -> None:
     assert second.update_csv(path, 411, lookback_days=2)["value"].tolist() == [-1.0]
 
 
+@pytest.mark.parametrize("start", [None, "2025-11-13"])
+def test_a_short_file_keeps_its_first_date(tmp_path: Path, start: str | None) -> None:
+    """This function checks that the look-back adds no rows from before the first run's range."""
+    path = tmp_path / "pv.csv"
+    session = FakeSession(_weeks(4068))
+    created = make_client(session).update_csv(path, 4068, start=start)
+    assert len(created) == (7 if start is None else 4)  # the last week, or part of it
+    assert make_client(session).update_csv(path, 4068).empty
+    assert len(pd.read_csv(path)) == len(created)
+    # An earlier start still adds the rows before.
+    assert len(make_client(session).update_csv(path, 4068, start="2025-10-06")) > 0
+    assert _held(path) == {(4068, "DE", "hour"): 42}
+
+
 @pytest.mark.parametrize("tidy", [False, True])
 @pytest.mark.parametrize(
     ("filter_", "options", "key"),
