@@ -34,7 +34,9 @@ Layout:
   - `periods.py`: `TIMEZONE`, the date bounds and the chunk selection.
   - `frames.py`: the typed long frame, the rows of chart and table chunks and
     the tidy shape.
-  - `incremental.py`: the dates each series of a stored CSV covers (`_spans`).
+  - `incremental.py`: the dates each series of a stored CSV covers (`_spans`)
+    and the check for files that hold the forecast load as the load
+    (`_refuse_forecast`).
 - `tests/`: pytest suite on recorded and synthetic SMARD answers
   (`tests/fixtures/`, volume series only, CC BY 4.0; see its `NOTICE.md`),
   one `test_<module>.py` per module, plus `test_live.py`. No network.
@@ -76,6 +78,11 @@ there, release a version, then bump the requirement here.
   `126`, which answers large negative numbers and is left out); `258` is
   Sweden 4 (the spec says Polen twice); `411` (grid-load forecast) is not in
   the spec. Re-check before changing an entry.
+- SMARD labels a forecast like the measured series, under another heading
+  ("Prognostizierter Stromverbrauch: Netzlast"). A label without its heading
+  must not give the forecast when a measured series has the word too:
+  `filter_id` refuses a text that several names contain, and `Netzlast` is the
+  measured load (410).
 - Dates: `date` is UTC (unique across DST), `date_local` Europe/Berlin. A
   naive `start`/`end` is Berlin time; a date-only `end` covers that whole
   day, month or year. Text must be ISO 8601 or `YYYYMMDD` (`_bound`): pandas

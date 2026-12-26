@@ -158,6 +158,16 @@ FILTERS: dict[int, Filter] = {
 }
 
 
+#: The measured grid load and its forecast.
+LOAD, LOAD_FORECAST = 410, 411
+
+# Everyday names, folded, that the table spells differently. SMARD labels the
+# measured load "Gesamt (Netzlast)" and the forecast "Netzlast", under the
+# heading "Prognostizierter Stromverbrauch"; without its heading the word means
+# the measured load.
+_EVERYDAY_NAMES = {"netzlast": LOAD}
+
+
 def fold(text: str) -> str:
     """
     This function folds text for name lookups: lower case, accents and ``ß`` spelled plainly.
@@ -219,7 +229,8 @@ def filter_id(name: object) -> int:
     This function returns the id of a filter given by id, or by English or German name.
 
     A name matches exactly (ignoring case and accents) or, failing that, as
-    the only filter whose name contains it.
+    the only filter whose name contains it. ``"Netzlast"`` is the measured grid
+    load (410); its forecast (411) is ``"Forecast grid load"``.
 
     Args:
         name (object): An id (``4068``, ``"4068"``) or a name
@@ -237,13 +248,11 @@ def filter_id(name: object) -> int:
     if text.isdigit():
         return int(text)
     needle = fold(text)
-    exact = [
-        f
-        for f in FILTERS.values()
-        if needle in {fold(f.name), fold(f.name_de), fold(f.name_de.split(": ", 1)[-1])}
-    ]
-    if len(exact) == 1:
-        return exact[0].id
+    if needle in _EVERYDAY_NAMES:
+        return _EVERYDAY_NAMES[needle]
+    # A part of a name is no exact match, not even all that follows the heading:
+    # "Onshore" is the forecast's label, and part of the measured series' one.
+    exact = [f for f in FILTERS.values() if needle in {fold(f.name), fold(f.name_de)}]
     found = exact or find_filters(text)
     if len(found) == 1:
         return found[0].id

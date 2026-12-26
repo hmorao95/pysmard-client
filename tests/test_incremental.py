@@ -227,3 +227,73 @@ def test_added_series_starts_where_the_file_does(
     again = [p for p in session.gets if "4068_DE_hour_" in p]
     assert len(again) == (2 if options == {} else 0)
     assert make_client(session).update_csv(path, filter_, tidy=tidy, **options).empty
+
+
+# --------------------------------------------------------------------------- #
+# Files that hold the forecast under the name "Netzlast"
+# --------------------------------------------------------------------------- #
+@pytest.fixture
+def load_session() -> FakeSession:
+    """This function serves the measured and the forecast grid load of Germany and Austria."""
+    return FakeSession(
+        {
+            **_weeks(410),
+            **_weeks(411),
+            **_weeks(410, region="AT"),
+            **_weeks(411, region="AT"),
+        }
+    )
+
+
+@pytest.mark.parametrize("tidy", [False, True])
+@pytest.mark.parametrize("name", ["Netzlast", 410, "Total (grid load)"])
+@pytest.mark.parametrize(
+    "options", [{}, {"start": "2025-10-08"}, {"region": "AT"}], ids=str
+)
+def test_forecast_file_is_not_continued_as_load(
+    tmp_path: Path,
+    load_session: FakeSession,
+    name: object,
+    options: dict[str, Any],
+    *,
+    tidy: bool,
+) -> None:
+    """This function checks that measured load is not added to a file that holds the forecast in its place."""
+    path = tmp_path / "load.csv"
+    client = make_client(load_session)
+    client.update_csv(path, 411, start="2025-10-08", tidy=tidy)
+    before = path.read_bytes()
+    load_session.gets.clear()
+    with pytest.raises(ValueError, match=r"forecast.*'Netzlast'.*[Dd]elete") as info:
+        client.update_csv(path, name, tidy=tidy, **options)
+    assert str(path) in str(info.value)
+    assert path.read_bytes() == before
+    assert load_session.gets == []
+    prior = pd.read_csv(path)
+    for existing in (path, prior):
+        with pytest.raises(ValueError, match="forecast"):
+            client.new_observations(existing, name, tidy=tidy, **options)
+
+
+def test_forecast_file_can_go_on(tmp_path: Path, load_session: FakeSession) -> None:
+    """This function checks that the forecast, or both series together, can still be updated."""
+    path = tmp_path / "load.csv"
+    client = make_client(load_session)
+    client.update_csv(path, 411, start="2025-10-08")
+    assert client.update_csv(path, "Forecast grid load").empty
+    assert len(client.update_csv(path, "410,411")) == 40
+    assert _held(path) == {(410, "DE", "hour"): 40, (411, "DE", "hour"): 40}
+    # A file that holds both is no old file: either can go on alone.
+    assert client.update_csv(path, "Netzlast").empty
+    assert len(client.update_csv(path, "Netzlast", region="AT")) == 40
+
+
+def test_load_file_can_take_the_forecast(
+    tmp_path: Path, load_session: FakeSession
+) -> None:
+    """This function checks that a file of measured load takes the forecast as an added series."""
+    path = tmp_path / "load.csv"
+    client = make_client(load_session)
+    client.update_csv(path, "Netzlast", start="2025-10-08")
+    assert _held(path) == {(410, "DE", "hour"): 40}
+    assert len(client.update_csv(path, 411)) == 40

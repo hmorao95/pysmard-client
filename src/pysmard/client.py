@@ -91,7 +91,10 @@ from pysmard.frames import (
     _to_tidy,  # For the tidy shape
     _typed,  # For typing the long frame
 )
-from pysmard.incremental import _spans  # For where an update resumes
+from pysmard.incremental import (
+    _refuse_forecast,  # For files that hold the forecast load as the load
+    _spans,  # For where an update resumes
+)
 from pysmard.periods import _bound, _chunks_for, _ms  # For range bounds and chunks
 from pysmard.selection import _region, _resolution  # For the argument checks
 
@@ -130,6 +133,21 @@ _HTTP_NOT_FOUND = 404
 _HTTP_ERROR = 400
 
 _log = package_logger(_PACKAGE)
+
+
+def _place(options: Mapping[str, Any]) -> tuple[str, str]:
+    """
+    This function returns the region and resolution of :meth:`SMARD.get_data` arguments.
+
+    Args:
+        options (Mapping[str, Any]): The arguments.
+
+    Returns:
+        tuple[str, str]: Both as SMARD spells them, or :meth:`SMARD.get_data`'s
+        defaults.
+    """
+    region = _region(options.get("region", "DE"))
+    return region, _resolution(options.get("resolution", "hour"))
 
 
 # --------------------------------------------------------------------------- #
@@ -835,9 +853,16 @@ class SMARD(BaseClient):
 
         Returns:
             pd.DataFrame: The new (and revised) rows.
-        """
-        fresh = self._pandas(filter, kwargs)
+
+        Raises:
+            ValueError: If measured load (410) is asked for and ``existing``
+                holds its forecast (411) instead (see :meth:`update_csv`).
+        """  # ruff: ignore[extraneous-docstring-exception] - raised by _refuse_forecast
+        ids = _filter_ids(filter)
+        fresh = self._pandas(ids, kwargs)
         prior = read_existing(existing, fresh, ["value"])
+        source = existing if isinstance(existing, str | Path) else "The extract"
+        _refuse_forecast(prior, ids, *_place(kwargs), source)
         new = select_new(
             fresh,
             prior,
@@ -875,8 +900,7 @@ class SMARD(BaseClient):
         Returns:
             pd.DataFrame: The rows of all the filters, in the order asked for.
         """
-        area = _region(options.get("region", "DE"))
-        res = _resolution(options.get("resolution", "hour"))
+        area, res = _place(options)
         last = spans["last"].dropna()
         resume = min([*last, pd.Timestamp.now("UTC")])
         recent = resume - pd.Timedelta(days=max(0, int(lookback_days)))
@@ -933,10 +957,16 @@ class SMARD(BaseClient):
         Returns:
             pd.DataFrame: The rows newly added or revised; empty when the file
             was already up to date.
-        """
+
+        Raises:
+            ValueError: If measured load (410) is asked for and the file holds
+                its forecast (411) instead: up to version 0.1.0 the name
+                ``"Netzlast"`` gave the forecast. Nothing is written.
+        """  # ruff: ignore[extraneous-docstring-exception] - raised by _refuse_forecast
         path = Path(path)
         ids = _filter_ids(filter)
         spans = _spans(path)
+        _refuse_forecast(spans.index.to_frame(), ids, *_place(kwargs), path)
         if kwargs.get("start") is None and not spans.empty:
             fresh = self._resume(path, ids, spans, lookback_days, kwargs)
         else:

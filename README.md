@@ -151,7 +151,11 @@ value are dropped; `keep_missing=True` keeps them (with a missing `value`).
 labels it), category and unit. `filters()` shows it as a table;
 `find_filters(text, category)` searches the names (case and accents ignored)
 and `filter_id(name)` gives one id (an exact name, or a text only one name
-contains). Any other integer id can be fetched too; it has no name or unit.
+contains). A text that several names contain, such as `Photovoltaik` or
+`Onshore`, raises `ValueError` and lists them. `Netzlast` is the measured grid
+load (`410`); its forecast (`411`) is `Forecast grid load`, in German
+`Prognostizierter Stromverbrauch: Netzlast`. Any other integer id can be fetched
+too; it has no name or unit.
 
 | category | ids |
 |---|---|
@@ -210,9 +214,12 @@ is sorted by the key and has the same bytes on every run. Use the same options
 on every run, and keep asking for every filter that should stay current: a
 filter left out is not updated. A file with other columns (the tidy shape
 against the default one) raises `wrapkit.incremental.SchemaChangeError` instead
-of mixing rows. CSV dates are ISO 8601 with their offset; Excel has no time
-zones, so `date` is written as UTC wall time and `date_local` as Berlin wall
-time.
+of mixing rows. A file that holds the forecast grid load (`411`) and not the
+measured one (`410`) raises `ValueError` when the measured load alone is asked
+for: up to version 0.1.0 the name `Netzlast` gave the forecast.
+
+CSV dates are ISO 8601 with their offset; Excel has no time zones, so `date` is
+written as UTC wall time and `date_local` as Berlin wall time.
 
 ## Downloads and memory
 
@@ -303,8 +310,8 @@ src/pysmard/
   frames.py            SMARD's answers turned into frames: the typed long
                        frame, its rows from chart and table chunks, the tidy
                        shape. No HTTP.
-  incremental.py       The dates each series of a stored CSV covers, from
-                       which `pysmard.SMARD.update_csv` resumes.
+  incremental.py       Which series a stored extract holds and the dates they
+                       cover, from which `pysmard.SMARD.update_csv` resumes.
   models.py            The typed record of one SMARD series (`Filter`).
   periods.py           Date bounds in Europe/Berlin time, millisecond
                        timestamps and the chunks that cover a date range. No

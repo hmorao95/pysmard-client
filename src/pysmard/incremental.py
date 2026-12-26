@@ -1,10 +1,12 @@
-"""This module reads the dates each series of a stored CSV covers, from which :meth:`pysmard.SMARD.update_csv` resumes."""
+"""This module reads which series a stored extract holds and the dates they cover, from which :meth:`pysmard.SMARD.update_csv` resumes."""
 
 from __future__ import annotations  # For postponed evaluation of annotations
 
 from typing import TYPE_CHECKING  # For type-only imports
 
 import pandas as pd  # For reading the stored dates
+
+from pysmard.filters import LOAD, LOAD_FORECAST  # For telling load from its forecast
 
 if TYPE_CHECKING:
     from pathlib import Path  # For the CSV path type
@@ -46,3 +48,45 @@ def _spans(path: Path) -> pd.DataFrame:
     stored["last"] = stored["first"].where(stored["value"].notna())
     series = stored.groupby(_SERIES, dropna=False)
     return series.agg({"first": "min", "last": "max"})
+
+
+def _refuse_forecast(
+    stored: pd.DataFrame, asked: list[int], region: str, resolution: str, name: object
+) -> None:
+    """
+    This function refuses to add measured grid load to an extract that holds its forecast instead.
+
+    Up to version 0.1.0 the name "Netzlast" gave the forecast, so such an
+    extract was most likely meant to hold the measured load.
+
+    Args:
+        stored (pd.DataFrame): The extract, or one row per series of it, with
+            the columns of :data:`_SERIES`.
+        asked (list[int]): The filters asked for.
+        region (str): The region asked for.
+        resolution (str): The resolution asked for.
+        name (object): What to call the extract in the message.
+
+    Raises:
+        ValueError: If the measured load is asked for without the forecast, the
+            extract does not hold it, and holds the forecast alone.
+    """
+    keys = stored.reindex(columns=_SERIES).dropna().drop_duplicates()
+    ids = pd.to_numeric(keys["filter"], errors="coerce")
+    places = keys.set_index(["region", "resolution"]).index
+    load = set(places[(ids == LOAD).to_numpy()])
+    forecast = set(places[(ids == LOAD_FORECAST).to_numpy()])
+    if (
+        LOAD in asked
+        and LOAD_FORECAST not in asked
+        and (region, resolution) not in load
+        and forecast - load
+    ):
+        msg = (
+            f"{name} holds the forecast grid load (filter {LOAD_FORECAST}), not the "
+            f"measured load asked for (filter {LOAD}). Up to version 0.1.0 the name "
+            f"'Netzlast' gave the forecast. Delete it and fetch the whole range "
+            f"again. To go on with the forecast, ask for {LOAD_FORECAST}; to keep "
+            f"both in one file, ask for '{LOAD},{LOAD_FORECAST}'."
+        )
+        raise ValueError(msg)

@@ -93,3 +93,55 @@ def test_filter_ids_parsing() -> None:
         filters_module._filter_ids(" , ")
     with pytest.raises(ValueError, match="positive"):
         filters_module._filter_ids(-1)
+
+
+# --------------------------------------------------------------------------- #
+# Names shared by a measured series and its forecast
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("name", ["Netzlast", " netzlast ", "NETZLAST"])
+def test_netzlast_is_the_measured_load(name: str) -> None:
+    """This function checks that the German word for grid load gives the measured series, not the forecast."""
+    assert filter_id(name) == 410
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Forecast grid load", "Prognostizierter Stromverbrauch: Netzlast", 411, "411"],
+)
+def test_forecast_load_has_its_own_names(name: object) -> None:
+    """This function checks that the forecast grid load is reached by its full names and its id."""
+    assert filter_id(name) == 411
+
+
+@pytest.mark.parametrize(
+    ("name", "ids"),
+    [
+        ("Gesamt", [410, 122]),
+        ("Offshore", [1225, 3791]),
+        ("Onshore", [4067, 123]),
+        ("Sonstige", [1227, 1228, 715]),
+        ("Photovoltaik", [4068, 125, 5097]),
+        ("Pumpspeicher", [4070, 4387]),
+        ("grid load", [410, 411]),
+    ],
+)
+def test_shared_names_are_refused(name: str, ids: list[int]) -> None:
+    """This function checks that a name of several series raises, with every candidate in the message."""
+    with pytest.raises(ValueError, match="several SMARD filters") as info:
+        filter_id(name)
+    for fid in ids:
+        assert f"{fid} {FILTERS[fid].name}" in str(info.value)
+
+
+def test_every_name_of_the_table() -> None:
+    """This function checks that each full name gives its own series, and a short one never another."""
+    for entry in FILTERS.values():
+        assert filter_id(entry.name) == entry.id
+        assert filter_id(entry.name_de) == entry.id
+        short = entry.name_de.split(": ", 1)[-1]
+        try:
+            found = filter_id(short)
+        except ValueError:
+            assert len(find_filters(short)) > 1
+        else:
+            assert found == entry.id or (short, found) == ("Netzlast", 410)

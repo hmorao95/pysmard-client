@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
+- **The name `Netzlast` gave the forecast of the grid load (filter 411), not the
+  measured load (410)**, in every method and on the command line, since 0.1.0.
+  It now gives the measured load. The two are close (in the week of 21 December
+  2026 the forecast was 3.2% higher on average and at most 13% off in an hour),
+  so the values do not show it; the columns `filter` (411) and `filter_name`
+  ("Forecast grid load") do. **Every extract fetched by the name `Netzlast` must
+  be fetched again.** The id 410 and the names `Total (grid load)` and
+  `Gesamt (Netzlast)` were right. The forecast is still there as 411,
+  `Forecast grid load` or `Prognostizierter Stromverbrauch: Netzlast`.
+
+  `update_csv` and `new_observations` do not add measured load to such an
+  extract: when it holds 411 and not 410, asking for 410 alone raises
+  `ValueError`, before the file is touched. Delete the file and fetch the whole
+  range again. To keep both series in one file, ask for `"410,411"`.
+- The names `Gesamt`, `Onshore`, `Offshore` and `Sonstige` gave forecasts too
+  (122, 123, 3791 and 715), although measured series have the same word in their
+  names. They now raise `ValueError` with the ids to choose from, as
+  `Photovoltaik` did. Extracts fetched by these names hold forecasts: fetch them
+  again by id if you meant the measured series.
 - A filter, region or resolution added to an existing file with `update_csv` got
   only the last seven days, without a message, and later runs never filled the
   gap. It is now fetched from the first date in the file. 0.1.0 has the fault,
